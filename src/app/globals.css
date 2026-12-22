@@ -245,6 +245,10 @@ html, body {
   transition: opacity .6s ease, transform .6s ease, visibility 0s linear .6s;
 }
 .slider-folie.aktiv { opacity:1; visibility:visible; transform:none; transition: opacity .6s ease, transform .6s ease, visibility 0s; }
+/* Die aktive Ansicht einer verdeckten Folie bliebe sonst sichtbar fuer die Maus
+   (visibility:visible im Kind schlaegt hidden am Elternteil) und laege ueber dem Text. */
+.slider-folie:not(.aktiv) { pointer-events:none; }
+.slider-folie:not(.aktiv) .ansicht { visibility:hidden; transition: visibility 0s linear .6s; }
 .slider-pfeil {
   width:38px; height:38px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center;
   border:1px solid var(--border); background:rgba(10,15,20,.5); color:var(--fg); cursor:pointer; transition:border-color .2s ease;
@@ -259,11 +263,11 @@ html, body {
 /* ─── Demo ansehen: Kasten mit den zwei Demo-Handys ─── */
 .demo-karte {
   position:relative; overflow:hidden; border-radius:18px; border:1px solid var(--border);
-  background: linear-gradient(135deg, #111820 0%, #0F1D2B 55%, #14304A 100%);
+  background: linear-gradient(135deg, var(--surface) 0%, color-mix(in srgb, var(--accent-2) 16%, var(--surface)) 55%, color-mix(in srgb, var(--accent-2) 42%, var(--bg)) 100%);
 }
 .demo-karte::before {
   content:""; position:absolute; inset:auto -20% -60% auto; width:70%; padding-top:70%; border-radius:50%;
-  background: radial-gradient(closest-side, rgba(77,163,224,.28), transparent 70%); pointer-events:none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 28%, transparent), transparent 70%); pointer-events:none;
 }
 .demo-raster {
   position:absolute; inset:0; pointer-events:none; opacity:.35;
@@ -291,6 +295,31 @@ html, body {
 }
 .demo-wahl button.aktiv { background:var(--accent-2); color:#fff; }
 .demo-wahl button:hover:not(.aktiv) { color:var(--fg); }
+
+/* ─── Aktion: Fenster vor der Seite oder Leiste am unteren Rand ─── */
+.aktion-schleier {
+  position:fixed; inset:0; z-index:90; display:grid; place-items:center; padding:20px;
+  background:rgba(5,9,13,.62); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); animation:aktion-auf .3s ease-out;
+}
+.aktion-fenster {
+  position:relative; width:min(520px, 100%); max-height:calc(100dvh - 40px); overflow:auto; border-radius:calc(var(--radius) * 1.5);
+  background:var(--surface); border:1px solid color-mix(in srgb, var(--accent) 34%, var(--border)); box-shadow:0 30px 90px rgba(0,0,0,.6);
+}
+.aktion-fenster > img { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; }
+.aktion-inhalt { padding:28px; display:flex; flex-direction:column; align-items:flex-start; gap:14px; }
+.aktion-inhalt p { margin:0; }
+.aktion-zu {
+  position:absolute; right:12px; top:12px; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; cursor:pointer;
+  background:rgba(10,15,20,.6); border:1px solid rgba(255,255,255,.2); color:#fff;
+}
+.aktion-leiste {
+  position:fixed; left:0; right:0; bottom:0; z-index:70; display:flex; align-items:center; justify-content:center; gap:10px 18px; flex-wrap:wrap; padding:12px 56px 12px 20px;
+  background:color-mix(in srgb, var(--accent-2) 30%, var(--bg)); border-top:1px solid color-mix(in srgb, var(--accent) 40%, transparent); backdrop-filter:blur(10px);
+}
+.aktion-leiste p { margin:0; font-size:.9rem; color:var(--fg-muted); } .aktion-leiste b { color:var(--fg); }
+.aktion-leiste > button { position:absolute; right:14px; top:50%; transform:translateY(-50%); background:none; border:0; color:var(--fg-muted); cursor:pointer; padding:6px; }
+@keyframes aktion-auf { from { opacity:0; } }
+@media (prefers-reduced-motion: reduce) { .aktion-schleier { animation:none; } }
 
 /* ─── Projekte als scrollbare Zeile ─── */
 .projekt-leiste {
@@ -383,25 +412,20 @@ html, body {
 }
 
 /* ============================================================
-   HERO BACKGROUND — grid
+   HINTERGRUND DER STARTSEITE — abstraktes Wasser
+   Standbild sofort, darueber die bewegte Fassung (components/Wellen.tsx).
    ============================================================ */
 .hero-bg { position:relative; }
-.hero-bg::after {
-  content:""; position:absolute; inset:0; pointer-events:none;
-  background-image: linear-gradient(var(--fg) 1px, transparent 1px), linear-gradient(90deg, var(--fg) 1px, transparent 1px);
-  background-size:64px 64px; opacity:0.03;
-}
-
-/* Hintergrund: abstraktes KI-Motiv (Netz aus Knoten und Datenwelle), selbst
-   gerendert, in den Hausfarben. Leicht abgedunkelt, damit die Karten davor
-   ruhig stehen. */
 .hero-photo {
   position:absolute; inset:0; z-index:0; pointer-events:none;
-  background-image:
-    linear-gradient(rgba(10,15,20,0.55), rgba(10,15,20,0.7)),
-    url('/ki-netz.jpg?v=1');
-  background-size:cover; background-position:center; background-repeat:no-repeat;
-  background-attachment: scroll, fixed;
+  background:var(--g-grund, #0A0F14) url('/wellen.jpg?v=1') center bottom / cover no-repeat;
+}
+.hero-wellen { position:absolute; inset:0; width:100%; height:100%; display:block; opacity:0; transition:opacity 1.2s ease; }
+.hero-wellen.da { opacity:1; }
+/* Hinter dem Text etwas ruhiger; unten laeuft das Wasser in den naechsten Abschnitt aus. */
+.hero-photo::after {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(180deg, rgba(10,15,20,.35) 0%, rgba(10,15,20,.18) 45%, rgba(10,15,20,.10) 78%, var(--g-grund, #0A0F14) 100%);
 }
 
 /* Hero-Text über dem Foto klar lesbar machen */
@@ -421,7 +445,7 @@ html, body {
   background-attachment: fixed;
 }
 @media (max-width: 768px) {
-  .hero-photo, .projekte-bg { background-attachment: scroll; }
+  .projekte-bg { background-attachment: scroll; }
 }
 
 /* ============================================================

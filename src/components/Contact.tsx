@@ -34,12 +34,12 @@ export default function Contact() {
       <div className="max-w-7xl mx-auto px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-16 items-stretch">
           <div className="flex flex-col">
-            <span className="eyebrow inline-block mb-3">{k.eyebrow}</span>
+            <span className="eyebrow inline-block mb-3" data-t="kontakt.eyebrow">{k.eyebrow}</span>
             <h2 className="display-h text-4xl md:text-5xl text-[var(--fg)] mb-6 leading-tight">
-              {k.titel1}<br />
-              <span className="accent-text">{k.titel2}</span>
+              <span data-t="kontakt.titel1">{k.titel1}</span><br />
+              <span className="accent-text" data-t="kontakt.titel2">{k.titel2}</span>
             </h2>
-            <p className="text-[var(--fg-muted)] text-lg leading-relaxed mb-10">
+            <p className="text-[var(--fg-muted)] text-lg leading-relaxed mb-10" data-t="kontakt.text">
               {k.text}
             </p>
             <div className="card flex items-center gap-3 p-4">
@@ -47,7 +47,7 @@ export default function Contact() {
                 <Mail size={18} />
               </div>
               <div>
-                <div className="text-xs text-[var(--fg-subtle)] mb-0.5">{k.email}</div>
+                <div className="text-xs text-[var(--fg-subtle)] mb-0.5" data-t="kontakt.email">{k.email}</div>
                 <a href="mailto:kontakt@ihsan-yilmaz.de" className="text-[var(--fg)] text-sm font-medium hover:opacity-80 transition-opacity">kontakt@ihsan-yilmaz.de</a>
               </div>
             </div>
@@ -69,7 +69,7 @@ export default function Contact() {
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                   <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z" />
                 </svg>
-                {k.maps}
+                <span data-t="kontakt.maps">{k.maps}</span>
               </a>
             </div>
           </div>
@@ -89,21 +89,21 @@ export default function Contact() {
             ) : (
               <form onSubmit={submit} className="flex flex-col flex-1 space-y-5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  {[["name",k.name,k.namePlatz,"text",true],["company",k.betrieb,k.betriebPlatz,"text",false]].map(([n,l,p,t,r]) => (
+                  {[["name",k.name,k.namePlatz,"text",true,"kontakt.name"],["company",k.betrieb,k.betriebPlatz,"text",false,"kontakt.betrieb"]].map(([n,l,p,t,r,s]) => (
                     <div key={n as string}>
-                      <label className="block text-sm text-[var(--fg-muted)] mb-1.5">{l as string}</label>
+                      <label className="block text-sm text-[var(--fg-muted)] mb-1.5" data-t={s as string}>{l as string}</label>
                       <input type={t as string} name={n as string} required={r as boolean} value={form[n as keyof typeof form]} onChange={change} placeholder={p as string}
                         className="field px-4 py-3 text-sm" />
                     </div>
                   ))}
                 </div>
                 <div>
-                  <label className="block text-sm text-[var(--fg-muted)] mb-1.5">{k.emailFeld}</label>
+                  <label className="block text-sm text-[var(--fg-muted)] mb-1.5" data-t="kontakt.emailFeld">{k.emailFeld}</label>
                   <input type="email" name="email" required value={form.email} onChange={change} placeholder={k.emailPlatz}
                     className="field px-4 py-3 text-sm" />
                 </div>
                 <div className="flex flex-1 flex-col">
-                  <label className="block text-sm text-[var(--fg-muted)] mb-1.5">{k.anliegen}</label>
+                  <label className="block text-sm text-[var(--fg-muted)] mb-1.5" data-t="kontakt.anliegen">{k.anliegen}</label>
                   <textarea name="message" required rows={5} value={form.message} onChange={change} placeholder={k.anliegenPlatz}
                     className="field px-4 py-3 text-sm resize-none flex-1 min-h-[8rem]" />
                 </div>
@@ -111,11 +111,11 @@ export default function Contact() {
                   <div className="flex items-center gap-2 text-sm" style={{ color: "#ef4444" }}><AlertCircle size={16} />{k.fehler}</div>
                 )}
                 <button type="submit" disabled={state === "sending"} className="btn-primary self-start px-5 py-2.5 text-sm disabled:opacity-60">
-                  {state === "sending" ? k.sendet : <><span>{k.senden}</span><Send size={15} /></>}
+                  {state === "sending" ? k.sendet : <><span data-t="kontakt.senden">{k.senden}</span><Send size={15} /></>}
                 </button>
                 <p className="text-xs text-[var(--fg-subtle)] text-left leading-relaxed">
-                  {k.zustimmung1}
-                  <a href="/datenschutz" className="underline underline-offset-2 hover:opacity-80" style={{ color: "var(--accent)" }}>{k.datenschutz}</a>{k.zustimmung2}
+                  <span data-t="kontakt.zustimmung1">{k.zustimmung1}</span>
+                  <a href="/datenschutz" className="underline underline-offset-2 hover:opacity-80" style={{ color: "var(--accent)" }}>{k.datenschutz}</a><span data-t="kontakt.zustimmung2">{k.zustimmung2}</span>
                 </p>
               </form>
             )}

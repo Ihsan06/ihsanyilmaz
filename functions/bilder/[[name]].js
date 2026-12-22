@@ -4,16 +4,18 @@
 // so kontaktiert der Browser des Besuchers keinen fremden Server, und der
 // Bucket bleibt komplett privat.
 //
-// Zwei Schluessel-Muster, weil hier zwei Welten zusammenlaufen:
+// Mehrere Schluessel-Muster, weil hier mehrere Welten zusammenlaufen:
 //   <24 Hex>.<endung>            – Uploads des Content-Studios (Bucket-Wurzel)
 //   galerie/<uuid>.<endung>      – die schon vorhandene Admin-Galerie
 //   vorschau/<slug>.jpg          – Beispielfahrzeuge der Website-Vorschauen
+//   website/<24 Hex>.<endung>    – Bilder der eigenen Website (Admin → Website)
 // Deshalb ein Sammelpfad ([[name]]) statt eines einzelnen Segments – die
 // Galerie-Schluessel enthalten einen Schraegstrich.
 
 const MUSTER = [
   /^[a-f0-9]{24}\.(jpg|png|webp)$/,
   /^galerie\/[a-f0-9-]{36}\.[a-z0-9]{1,5}$/,
+  /^website\/[a-f0-9]{24}\.(jpg|png|webp)$/,
   /^vorschau\/[a-z0-9-]{3,80}\.jpg$/,
 ];
 

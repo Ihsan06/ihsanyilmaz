@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useSprache } from "@/lib/sprache";
+import { useLink, useSichtbar, useSprache } from "@/lib/sprache";
 
 // Der Instagram-Abschnitt der Startseite: Profilzeile, ein Raster der
 // letzten Beitraege und der Weg zum Profil.
@@ -15,10 +15,9 @@ import { useSprache } from "@/lib/sprache";
 
 type Beitrag = { id: string; bild: string; text: string; weg: string; zeitpunkt: string };
 
-const PROFIL = "https://www.instagram.com/aiy.web/";
-
 export default function Instagram() {
   const { t } = useSprache();
+  const sichtbar = useSichtbar(), PROFIL = useLink()("instagram");
   const [beitraege, setBeitraege] = useState<Beitrag[] | null>(null);
 
   useEffect(() => {
@@ -29,7 +28,7 @@ export default function Instagram() {
   }, []);
 
   // null = wird noch geladen, [] = nichts da. In beiden Faellen nichts zeigen.
-  if (!beitraege || beitraege.length === 0) return null;
+  if (!beitraege || beitraege.length === 0 || !sichtbar("instagram")) return null;
 
   return (
     <section id="instagram" className="surface-alt py-16">
@@ -43,13 +42,13 @@ export default function Instagram() {
           >
             <span className="flex flex-col leading-tight">
               <strong className="text-[var(--fg)] text-sm">@aiy.web</strong>
-              <span className="text-[var(--fg-muted)] text-xs">{t.instagram.unter}</span>
+              <span className="text-[var(--fg-muted)] text-xs" data-t="instagram.unter">{t.instagram.unter}</span>
             </span>
           </a>
           <a href={PROFIL} target="_blank" rel="noopener noreferrer"
             className="btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-sm no-underline">
             <InstaZeichen groesse={18} farbe="currentColor" />
-            {t.instagram.folgen}
+            <span data-t="instagram.folgen">{t.instagram.folgen}</span>
           </a>
         </div>
 

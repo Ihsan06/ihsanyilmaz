@@ -11,10 +11,10 @@ export default function Header() {
   const { t, sprache, setSprache } = useSprache();
 
   const navLinks = [
-    { href: "#leistungen", label: t.nav.leistungen },
-    { href: "#ueber-mich", label: t.nav.ueberMich },
-    { href: "#projekte", label: t.nav.projekte },
-    { href: "#kontakt", label: t.nav.kontakt },
+    { href: "#leistungen", k: "nav.leistungen", label: t.nav.leistungen },
+    { href: "#ueber-mich", k: "nav.ueberMich", label: t.nav.ueberMich },
+    { href: "#projekte", k: "nav.projekte", label: t.nav.projekte },
+    { href: "#kontakt", k: "nav.kontakt", label: t.nav.kontakt },
   ];
 
   useEffect(() => {
@@ -50,11 +50,11 @@ export default function Header() {
             Rechts die Sprachwahl. */}
         <div className="relative flex items-center justify-between h-16">
           <a href="#" className="text-[var(--fg)]" aria-label="AIY · Ihsan Yilmaz — zum Seitenanfang">
-            <Logo size={30} />
+            <Logo size={30} className="kopf-logo" />
           </a>
           <nav className="hidden md:flex items-center gap-8 absolute left-1/2 -translate-x-1/2">
             {navLinks.map(l => (
-              <a key={l.href} href={l.href} className="text-sm font-semibold text-[var(--fg)] hover:text-[var(--accent)] transition-colors">{l.label}</a>
+              <a key={l.href} href={l.href} data-t={l.k} className="text-sm font-semibold text-[var(--fg)] hover:text-[var(--accent)] transition-colors">{l.label}</a>
             ))}
           </nav>
           <div className="hidden md:flex">{sprachwahl}</div>
@@ -66,10 +66,10 @@ export default function Header() {
       {open && (
         <div className="md:hidden border-b border-[var(--border)] px-6 py-4 flex flex-col gap-4" style={{ background: "var(--bg)" }}>
           {navLinks.map(l => (
-            <a key={l.href} href={l.href} className="font-semibold text-[var(--fg)] hover:text-[var(--accent)] transition-colors" onClick={() => setOpen(false)}>{l.label}</a>
+            <a key={l.href} href={l.href} data-t={l.k} className="font-semibold text-[var(--fg)] hover:text-[var(--accent)] transition-colors" onClick={() => setOpen(false)}>{l.label}</a>
           ))}
           {sprachwahl}
-          <a href="#kontakt" className="btn-primary px-4 py-2 text-sm" onClick={() => setOpen(false)}>{t.nav.anfragen}</a>
+          <a href="#kontakt" className="btn-primary px-4 py-2 text-sm" onClick={() => setOpen(false)} data-t="nav.anfragen">{t.nav.anfragen}</a>
         </div>
       )}
     </header>

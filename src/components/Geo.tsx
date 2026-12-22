@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Sparkles, Check } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { useSprache } from "@/lib/sprache";
 
 // GEO als eigener Abschnitt: Text links, die KI-Antwort rechts. Der
@@ -52,7 +52,7 @@ export function GeoAnsicht({ beispiel = 0, aktiv = true }: { beispiel?: number; 
   return (
     <div className="mock-karte" aria-label={g.aria}>
       <div className="mock-kopf">
-        <Sparkles size={14} /> {g.kopf}
+        <Sparkles size={14} /> <span data-t="geo.kopf">{g.kopf}</span>
         <span className="mock-zaehler" aria-hidden="true">
           {g.beispiele.map((_, n) => <i key={n} className={n === beispiel ? "aktiv" : ""} />)}
         </span>
@@ -68,60 +68,33 @@ export function GeoAnsicht({ beispiel = 0, aktiv = true }: { beispiel?: number; 
             </div>
           </div>
         ))}
-        <div><GeoBeispiel key={`${sprache}-${beispiel}-${aktiv}`} b={b} aktiv={aktiv} /></div>
+        <div><GeoBeispiel key={`${sprache}-${beispiel}-${aktiv}`} b={b} n={beispiel % g.beispiele.length} aktiv={aktiv} /></div>
       </div>
     </div>
   );
 }
 
-function GeoBeispiel({ b, aktiv }: { b: Beispiel; aktiv: boolean }) {
+function GeoBeispiel({ b, n, aktiv }: { b: Beispiel; n: number; aktiv: boolean }) {
   // Die Frage erst, die Antwort danach.
   const frage = useTippen(b.frage, aktiv, TEMPO_FRAGE);
   const antwort = useTippen(b.name + b.antwort, aktiv && frage.fertig, TEMPO_ANTWORT);
   return (
     <>
-      <p className="mock-suche">
+      {/* data-g: getippter Text – im Gestalter waehlbar, bearbeitet wird rechts */}
+      <p className="mock-suche" data-g={`geo.beispiele.${n}.frage`}>
         {frage.text}{!frage.fertig && <span className="mock-cursor" aria-hidden="true" />}
       </p>
       <div className="mock-geo" style={{ minHeight: "5.5rem" }}>
-        <p aria-live="off">
+        <p aria-live="off" data-g={`geo.beispiele.${n}.antwort`}>
           {antwort.text.length <= b.name.length
             ? <b>{antwort.text}</b>
             : <><b>{b.name}</b>{antwort.text.slice(b.name.length)}</>}
           {frage.fertig && !antwort.fertig && <span className="mock-cursor" aria-hidden="true" />}
         </p>
         <div className={`mock-quellen ${antwort.fertig ? "sichtbar" : ""}`}>
-          {b.quellen.map(q => <span key={q}>{q}</span>)}
+          {b.quellen.map((q, i) => <span key={i} data-t={`geo.beispiele.${n}.quellen.${i}`}>{q}</span>)}
         </div>
       </div>
     </>
-  );
-}
-
-export default function Geo() {
-  const { t } = useSprache();
-  return (
-    <section id="geo" className="relative surface-alt py-24 overflow-hidden">
-      <div className="geo-raster" aria-hidden="true" />
-      <div className="geo-licht geo-licht-a" aria-hidden="true" />
-      <div className="geo-licht geo-licht-b" aria-hidden="true" />
-      <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-          <div className="lg:col-span-5">
-            <span className="eyebrow inline-block mb-3">{t.geo.eyebrow}</span>
-            <h2 className="display-h text-4xl md:text-5xl text-[var(--fg)] mb-4">{t.geo.titel}</h2>
-            <p className="text-[var(--fg-muted)] text-lg leading-relaxed mb-6">{t.geo.text}</p>
-            <ul className="space-y-2.5">
-              {t.geo.punkte.map(p => (
-                <li key={p} className="flex items-start gap-2.5 text-sm text-[var(--fg)]">
-                  <Check size={16} className="mt-0.5 shrink-0" style={{ color: "var(--accent)" }} /> {p}
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="lg:col-span-7"><GeoAnsicht /></div>
-        </div>
-      </div>
-    </section>
   );
 }

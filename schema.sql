@@ -295,3 +295,24 @@ ALTER TABLE akquise_vorschauen ADD COLUMN steckbrief TEXT;
 -- Vertrieb nach Branche: 'kfz' (Autohaeuser, mit Suchlauf) oder 'gastro'
 -- (Cafés/Restaurants, Seite Vertrieb → Gastro; Suchlauf folgt).
 ALTER TABLE akquise_betriebe ADD COLUMN branche TEXT NOT NULL DEFAULT 'kfz';
+
+-- ── Website-Gestalter (Admin → Website) ──
+-- Der Stand selbst liegt als JSON in „einstellungen“ (gestaltung,
+-- gestaltung.verlauf) – siehe functions/_lib/gestaltung.js.
+-- Selbst angelegte Seiten /website/<slug>:
+CREATE TABLE IF NOT EXISTS gestaltung_seiten (
+  slug TEXT PRIMARY KEY,
+  titel TEXT NOT NULL,                             -- Name im Menue der Fusszeile
+  inhalt TEXT NOT NULL,                            -- JSON, functions/_lib/gestaltungseiten.js
+  sichtbar INTEGER NOT NULL DEFAULT 0,
+  angelegt TEXT NOT NULL,
+  geaendert TEXT NOT NULL
+);
+-- Gespraech mit dem Assistenten; aelter als 90 Tage wird weggeraeumt.
+CREATE TABLE IF NOT EXISTS gestaltung_gespraech (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  zeit TEXT NOT NULL,
+  wer TEXT NOT NULL,                               -- ich | bot
+  text TEXT NOT NULL,
+  meta TEXT NOT NULL DEFAULT '{}'                  -- JSON { ops, zeilen, seite, zustand, bilder }
+);

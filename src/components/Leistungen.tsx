@@ -1,56 +1,56 @@
 "use client";
 import { Globe, LayoutDashboard, Zap, Check, ChevronLeft, ChevronRight } from "lucide-react";
-import { useSprache } from "@/lib/sprache";
+import { useBild, useSprache } from "@/lib/sprache";
 
 // Die drei Leistungen fuer den Einstiegs-Slider (Hero.tsx). Jede Leistung hat
 // mehrere Ansichten – Screenshots aus der Autohaus-Demo und der Gastro-Demo
 // (public/leistungen/*.jpg), bei Websites jeweils mit Handy daneben.
 // Die Namen der Ansichten stehen in lib/texte.ts (ansichten), gleiche Reihenfolge.
 
-function Browser({ src, alt, className = "" }: { src: string; alt: string; className?: string }) {
+function Browser({ slot, alt, className = "" }: { slot: string; alt: string; className?: string }) {
+  const bild = useBild();
   return (
     <div className={`rahmen-browser ${className}`}>
       <div className="rahmen-browser-leiste"><i /><i /><i /></div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={alt} decoding="async" />
+      <img {...bild(slot)} alt={alt} decoding="async" />
     </div>
   );
 }
 
-function Handy({ src, alt, className = "" }: { src: string; alt: string; className?: string }) {
+function Handy({ slot, alt, className = "" }: { slot: string; alt: string; className?: string }) {
+  const bild = useBild();
   return (
     <div className={`rahmen-handy ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt={alt} decoding="async" />
+      <img {...bild(slot)} alt={alt} decoding="async" />
     </div>
   );
 }
 
 const ICONS = [Globe, LayoutDashboard, Zap];
 
-// Bei neuen Screenshots hochzaehlen, sonst zeigt der Browser noch die alten.
-const BILD_STAND = 4;
-
 type Ansicht = { bild: string; handy?: string };
 
 const ANSICHTEN: Ansicht[][] = [
   [
     { bild: "web-start", handy: "handy-start" },
+    { bild: "web-autohaus2", handy: "handy-autohaus2" },
     { bild: "web-fahrzeuge", handy: "handy-fahrzeuge" },
-    { bild: "web-mietwagen", handy: "handy-mietwagen" },
-    { bild: "web-finanzierung", handy: "handy-finanzierung" },
     { bild: "web-cafe", handy: "handy-cafe" },
-    { bild: "web-speisekarte", handy: "handy-speisekarte" },
+    { bild: "web-karte", handy: "handy-karte" },
+    { bild: "web-aktion", handy: "handy-aktion" },
   ],
   [
     { bild: "adm-uebersicht" },
-    { bild: "adm-belegung" },
+    { bild: "adm-reservierungen" },
+    { bild: "adm-karte" },
     { bild: "adm-monitoring" },
-    { bild: "adm-speisekarte" },
-    { bild: "adm-blog" },
+    { bild: "adm-belegung" },
   ],
   [
-    { bild: "ki-website" },
+    { bild: "ki-gestalten" },
+    { bild: "ki-aktion" },
     { bild: "ki-content" },
     { bild: "ki-messenger" },
   ],
@@ -64,19 +64,20 @@ export function LeistungZeile({ i, bild, onBild }: { i: number; bild: number; on
   const { t } = useSprache();
   const l = t.leistungen.eintraege[i];
   const Icon = ICONS[i];
+  const k = `leistungen.eintraege.${i}`;
   return (
     <article className={`grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center ${i % 2 ? "lg:[&>*:first-child]:order-2" : ""}`}>
       <div className="lg:col-span-5">
         <div className="flex items-center gap-3 mb-4">
           <span className="icon-tile w-10 h-10"><Icon size={18} /></span>
-          <span className="eyebrow">{l.eyebrow}</span>
+          <span className="eyebrow" data-t={`${k}.eyebrow`}>{l.eyebrow}</span>
         </div>
-        <h3 className="display-h slider-titel text-[var(--fg)] mb-4">{l.titel}</h3>
-        <p className="text-[var(--fg-muted)] leading-relaxed mb-6">{l.text}</p>
+        <h3 className="display-h slider-titel text-[var(--fg)] mb-4" data-t={`${k}.titel`}>{l.titel}</h3>
+        <p className="text-[var(--fg-muted)] leading-relaxed mb-6" data-t={`${k}.text`}>{l.text}</p>
         <ul className="space-y-2.5">
-          {l.punkte.map(p => (
-            <li key={p} className="flex items-start gap-2.5 text-sm text-[var(--fg)]">
-              <Check size={16} className="mt-0.5 shrink-0" style={{ color: "var(--accent)" }} /> {p}
+          {l.punkte.map((p, n) => (
+            <li key={n} className="flex items-start gap-2.5 text-sm text-[var(--fg)]">
+              <Check size={16} className="mt-0.5 shrink-0" style={{ color: "var(--accent)" }} /> <span data-t={`${k}.punkte.${n}`}>{p}</span>
             </li>
           ))}
         </ul>
@@ -85,9 +86,9 @@ export function LeistungZeile({ i, bild, onBild }: { i: number; bild: number; on
         <div className={`ansicht-buehne ${ANSICHTEN[i][bild]?.handy ? "mit-handy" : ""}`}>
           {ANSICHTEN[i].map((a, n) => (
             <div key={a.bild} className={`ansicht ${bild === n ? "aktiv" : ""}`} aria-hidden={bild !== n}>
-              <Browser src={`/leistungen/${a.bild}.jpg?v=${BILD_STAND}`} alt={l.ansichten[n]} />
+              <Browser slot={`leistung.${a.bild}`} alt={l.ansichten[n]} />
               {a.handy && (
-                <Handy src={`/leistungen/${a.handy}.jpg?v=${BILD_STAND}`} alt={l.ansichten[n]}
+                <Handy slot={`leistung.${a.handy}`} alt={l.ansichten[n]}
                        className="absolute -bottom-6 -right-3 md:-right-8 w-[24%]" />
               )}
             </div>
@@ -100,7 +101,7 @@ export function LeistungZeile({ i, bild, onBild }: { i: number; bild: number; on
         </div>
         <div className="ansicht-wahl" role="tablist">
           {l.ansichten.map((name, n) => (
-            <button key={name} type="button" role="tab" aria-selected={bild === n}
+            <button key={n} type="button" role="tab" aria-selected={bild === n} data-t={`${k}.ansichten.${n}`}
                     className={bild === n ? "aktiv" : ""} onClick={() => onBild(n)}>
               {name}
             </button>

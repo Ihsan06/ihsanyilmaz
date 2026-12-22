@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 // Hinweis: lucide-react hat in dieser Version keine Marken-Icons (kein "Instagram") — daher Camera.
-import { LayoutDashboard, Inbox, Camera, Euro, FolderOpen, LogOut, Lock, ChartNoAxesColumn, Images, Radar } from "lucide-react";
+import { LayoutDashboard, Inbox, Camera, Euro, FolderOpen, LogOut, Lock, ChartNoAxesColumn, Images, Radar, Palette } from "lucide-react";
 import { Bildmarke } from "../Logo";
 
 type Seite = {
@@ -16,6 +16,7 @@ type Seite = {
 const SEITEN: Seite[] = [
   { pfad: "/admin", titel: "Übersicht", icon: LayoutDashboard },
   { pfad: "/admin/monitoring", titel: "Monitoring", icon: ChartNoAxesColumn },
+  { pfad: "/admin/website", titel: "Website", icon: Palette },
   { pfad: "/admin/galerie", titel: "Galerie", icon: Images },
   {
     pfad: "/admin/instagram",

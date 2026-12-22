@@ -29,6 +29,8 @@ window.admin = (function () {
       symbol: '<rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.6"/>' },
     { pfad: '/admin/monitoring', titel: 'Monitoring',
       symbol: '<path d="M5 21v-6M12 21V3M19 21V9" stroke-linecap="round"/>' },
+    { pfad: '/admin/website', titel: 'Website',
+      symbol: '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.9-.9 1.9-1.9 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1 .9-1.9 1.9-1.9H17a4 4 0 0 0 4-4C21 6.2 17 3 12 3z" stroke-linejoin="round"/><circle cx="7.6" cy="11" r="1.1" fill="currentColor" stroke="none"/><circle cx="10.6" cy="7.4" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="7.6" r="1.1" fill="currentColor" stroke="none"/>' },
     { pfad: '/admin/galerie', titel: 'Galerie',
       symbol: '<rect x="7" y="3" width="14" height="14" rx="2"/><circle cx="12" cy="8" r="1.6"/><path d="m21 13-2.6-2.6a1.8 1.8 0 0 0-2.6 0L10 16.2M3 7.5v11.7A1.8 1.8 0 0 0 4.8 21h11.7" stroke-linecap="round" stroke-linejoin="round"/>' },
     { pfad: '/admin/instagram', titel: 'Instagram',
