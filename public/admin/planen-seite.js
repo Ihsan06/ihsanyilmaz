@@ -218,7 +218,7 @@
     const wann = new Date(z.zeitpunkt);
     const bild = z.bilder.find(p => !/\.mp4$/.test(p));
     return `<button type="button" class="rp-stueck" data-plan="${z.id}">
-      <span class="rp-bild">
+      <span class="rp-bild${istVideo(z) ? ' hoch' : ''}">
         ${bild ? `<img src="${schuetzen(bild)}" alt="" loading="lazy" />` : ''}
         ${istVideo(z) ? '<i class="rp-art">Reel</i>'
           : z.bilder.length > 1 ? `<i class="rp-art">${z.bilder.length} Bilder</i>` : ''}
