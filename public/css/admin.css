@@ -4106,6 +4106,61 @@ html.leiste-zu .admin-unter { display: none; }
   .ew-spielen { left: 52px; }
 }
 @media (max-width: 640px) { .ew-bilder { width: auto; min-height: 0; } }
+
+/* ─── Redaktionsplan ────────────────────────────────────────────────── */
+.rp-stand {
+  display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px;
+  margin-left: 6px; vertical-align: 2px;
+  font-family: 'Inter', system-ui, sans-serif; font-size: .72rem; font-weight: 700; letter-spacing: .01em;
+  background: var(--off); color: var(--muted); border: 1px solid var(--border);
+}
+.rp-stand.an { background: #e6f2eb; color: #1d6a42; border-color: #cfe6d9; }
+.rp-lage { margin: 2px 0 0; max-width: 70ch; font-size: .88rem; line-height: 1.55; color: var(--muted); }
+.rp-monat { margin: 26px 0 12px; font-family: inherit; font-size: .95rem; font-weight: 700; color: var(--text); }
+.rp-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 20px 16px; }
+.rp-stueck {
+  display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 0;
+  border: 0; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer;
+}
+.rp-bild {
+  position: relative; display: block; aspect-ratio: 4 / 5; margin-bottom: 6px; overflow: hidden;
+  border-radius: 12px; background: #071A2B; box-shadow: 0 2px 10px rgba(0,0,0,.12);
+}
+.rp-bild img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .25s ease; }
+.rp-stueck:hover .rp-bild img { transform: scale(1.03); }
+.rp-stueck:focus-visible { outline: 2px solid var(--gold, #12557F); outline-offset: 4px; border-radius: 12px; }
+.rp-art {
+  position: absolute; right: 7px; top: 7px; padding: 2px 8px; border-radius: 999px;
+  font-size: .68rem; font-weight: 700; font-style: normal; background: rgba(0,0,0,.62); color: #fff;
+}
+.rp-wann { font-size: .76rem; font-weight: 600; color: var(--gold, #12557F); font-variant-numeric: tabular-nums; }
+.rp-stueck b {
+  font-size: .85rem; line-height: 1.35; font-weight: 600;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.rp-thema { font-size: .75rem; color: var(--muted); }
+
+.rp-fenster { width: min(56rem, 100%); }
+.rp-schau { flex: none; width: 21rem; align-self: flex-start; }
+.rp-schau .igv { width: 100%; }
+.rp-schau .igv-bild img { cursor: pointer; }
+/* Hier ist das Bild schon im Hochformat zugeschnitten: nichts abschneiden. */
+.rp-fenster .rp-schau video { width: 100%; height: 100%; border-radius: 0; }
+.rp-blaettern { display: flex; align-items: center; gap: 10px; font-size: .84rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rp-blaettern button {
+  width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--border); cursor: pointer;
+  background: var(--off); color: var(--text); font: inherit; font-size: 1.15rem; line-height: 1;
+}
+.rp-blaettern button:disabled { opacity: .35; cursor: default; }
+.rp-blaettern .rp-thema { margin-left: auto; }
+.rp-fenster .vp-knoepfe { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rp-fenster .vp-knoepfe .vp-ja { grid-column: 1 / -1; }
+.rp-bis { margin: 0; font-size: .78rem; color: var(--muted); }
+.ew-im-plan { background: #e3edf5; color: var(--gold, #093552); text-decoration: none; }
+@media (max-width: 720px) {
+  .rp-schau { width: min(17rem, 100%); align-self: center; }
+  .rp-raster { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 18px 12px; }
+}
 /* Kompakter Entwurf-Knopf: Diskette und ein Wort, gleich hoch wie Teilen und
    Planen, aber leiser. Nach dem Speichern kurz gruen. */
 .btn-klein.sm-entwurf-knopf {

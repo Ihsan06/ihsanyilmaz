@@ -8,7 +8,7 @@
   <link rel="icon" type="image/svg+xml" href="/admin/icon.svg" />
   <link rel="stylesheet" href="/css/fonts.css?v=3" />
   <link rel="stylesheet" href="/css/style.css?v=229" />
-  <link rel="stylesheet" href="/css/admin.css?v=316" />
+  <link rel="stylesheet" href="/css/admin.css?v=317" />
   <script>
     /* Muss im Kopf stehen, nicht in gemeinsam.js: das laeuft erst am Ende
        der Seite, und bis dahin waere die Leiste offen gezeichnet. */
@@ -30,6 +30,22 @@
       <!-- Die Lage auf einen Blick, bevor man in die Liste einsteigt. -->
       <div class="mon-kennzahlen" id="plan-zahlen"></div>
 
+      <!-- Der Redaktionsplan: erscheint nur, wenn etwas darin steht. -->
+      <section class="admin-karte mon-block" id="rp" hidden>
+        <div class="ueb-kopf">
+          <h2 class="ig-titel">
+            <svg class="ig-zeichen" viewBox="0 0 24 24" width="19" height="19" fill="none"
+                 stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/>
+              <path d="M3.5 10h17M8 3v4M16 3v4" stroke-linecap="round"/>
+            </svg>
+            Redaktionsplan <span class="rp-stand" id="rp-stand"></span></h2>
+          <button type="button" class="btn-klein" id="rp-schalter"></button>
+        </div>
+        <p class="rp-lage" id="rp-lage" aria-live="polite"></p>
+        <div id="rp-monate"></div>
+      </section>
+
       <section class="admin-karte mon-block">
         <div class="ueb-kopf">
           <h2 class="ig-titel">
@@ -38,7 +54,7 @@
               <circle cx="12" cy="12" r="8.5"/>
               <path d="M12 7.5V12l3 2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
-            Geplant <span class="plan-anzahl" id="plan-anzahl"></span></h2>
+            Einzeln geplant <span class="plan-anzahl" id="plan-anzahl"></span></h2>
           <span class="plan-kopf-rechts">
             <select id="plan-sortierung" class="plan-sortierung" aria-label="Sortierung" hidden>
               <option value="zeit-auf">Nächste zuerst</option>
@@ -68,6 +84,6 @@
 
   <script src="/admin/marke.js?v=2"></script>
   <script src="/admin/gemeinsam.js?v=48"></script>
-  <script src="/admin/planen-seite.js?v=11"></script>
+  <script src="/admin/planen-seite.js?v=12"></script>
 </body>
 </html>

@@ -94,12 +94,21 @@ CREATE TABLE IF NOT EXISTS studio_warteschlange (
   format       TEXT NOT NULL DEFAULT 'beitrag',     -- beitrag | story
   text         TEXT,
   bilder       TEXT NOT NULL,                       -- JSON-Array von /bilder/-Pfaden
-  status       TEXT NOT NULL DEFAULT 'geplant',     -- geplant | laeuft | gepostet | fehler
+  status       TEXT NOT NULL DEFAULT 'geplant',     -- geplant | laeuft | gepostet | fehler | plan (Redaktionsplan, nicht eingeschaltet)
   fehler       TEXT,
   beitrag_id   TEXT,
   weg          TEXT,                                -- Permalink nach dem Posten
   angelegt     TEXT NOT NULL DEFAULT (datetime('now')),
-  gepostet_am  TEXT
+  gepostet_am  TEXT,
+  -- Redaktionsplan (functions/_lib/redaktionsplan.js), spaeter dazugekommen:
+  --   ALTER TABLE studio_warteschlange ADD COLUMN … je Spalte
+  plan         INTEGER NOT NULL DEFAULT 0,          -- 1 = gehoert zum Redaktionsplan
+  thema        TEXT,                                -- Rubrik, z. B. „Autohaus“
+  bis          TEXT,                                -- UTC; Anlass: danach nicht mehr posten
+  entwurf_id   INTEGER,                             -- aus welchem Entwurf
+  alt          TEXT,                                -- JSON-Liste: Bildbeschreibung je Bild
+  versuche     INTEGER NOT NULL DEFAULT 0,          -- gescheiterte Anlaeufe
+  versucht_am  TEXT                                 -- UTC, letzter Anlauf
 );
 CREATE INDEX IF NOT EXISTS idx_warteschlange_faellig ON studio_warteschlange(status, zeitpunkt);
 

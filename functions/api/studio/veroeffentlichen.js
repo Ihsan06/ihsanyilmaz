@@ -75,7 +75,7 @@ export async function onRequestPost({ env, request }) {
 // Der eigentliche Weg zu Instagram – herausgeloest, damit die Warteschlange
 // (warteschlange.js, "Jetzt veröffentlichen") denselben Code nimmt und nicht
 // eine zweite, leicht andere Fassung entsteht.
-export async function beitragPosten(db, env, { bilder, text, story }) {
+export async function beitragPosten(db, env, { bilder, text, story, alt = [] }) {
   const token = await tokenHolen(db, env);
   if (!token) throw new Error('Kein Zugriffstoken hinterlegt.');
 
@@ -83,8 +83,8 @@ export async function beitragPosten(db, env, { bilder, text, story }) {
   const container = story
     ? await anlegen(id, token, { image_url: bilder[0], media_type: 'STORIES' })
     : (bilder.length === 1
-      ? await anlegen(id, token, { image_url: bilder[0], caption: text })
-      : await galerie(id, token, bilder, text));
+      ? await bildAnlegen(id, token, { image_url: bilder[0], caption: text }, alt[0])
+      : await galerie(id, token, bilder, text, alt));
 
   await fertig(container, token);
   const beitrag = await freigeben(id, container, token);
@@ -109,13 +109,25 @@ async function anlegen(id, token, felder) {
   return d.id;
 }
 
-async function galerie(id, token, bilder, text) {
+// Bildbeschreibung fuer Vorlesegeraete und Suche. Nimmt Instagram sie nicht
+// an, geht das Bild ohne raus – daran soll kein Beitrag scheitern.
+async function bildAnlegen(id, token, felder, alt) {
+  if (!alt) return anlegen(id, token, felder);
+  try {
+    return await anlegen(id, token, { ...felder, alt_text: String(alt).slice(0, 1000) });
+  } catch (err) {
+    console.error('Bild mit Beschreibung:', err);
+    return anlegen(id, token, felder);
+  }
+}
+
+async function galerie(id, token, bilder, text, alt = []) {
   // Die Kinder entstehen nebeneinander. Vorher lief das nacheinander: bei
   // fuenf Bildern waren das fuenf Wege nach Kalifornien hintereinander,
   // obwohl keines vom anderen abhaengt. Promise.all haelt die Reihenfolge –
   // und die ist wichtig, sie bestimmt, wie die Galerie durchgeblaettert wird.
   const kinder = await Promise.all(
-    bilder.map(u => anlegen(id, token, { image_url: u, is_carousel_item: 'true' }))
+    bilder.map((u, i) => bildAnlegen(id, token, { image_url: u, is_carousel_item: 'true' }, alt[i]))
   );
   return anlegen(id, token, {
     media_type: 'CAROUSEL',

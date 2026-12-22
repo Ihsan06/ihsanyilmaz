@@ -4,6 +4,7 @@
 //   POST { zeitpunkt, format, text, bilder }   neuen Eintrag einplanen
 //   POST { id, aktion: 'sofort' }              Eintrag jetzt veroeffentlichen
 //   POST { id, aktion: 'nochmal' }             gescheiterten Eintrag neu einreihen
+//   POST { aktion: 'plan-an' | 'plan-aus' }    Redaktionsplan einschalten/anhalten
 //   PUT  { id, zeitpunkt?, text? }             Geplantes verschieben/umtexten
 //   DELETE ?id=…                                Eintrag samt Zwischenkopien entfernen
 //
@@ -16,6 +17,7 @@
 
 import { beitragPosten } from './veroeffentlichen.js';
 import { STUDIO_DATEI, istVideo, videoFehler, nochGebraucht } from '../../_lib/studiodatei.js';
+import { einsortieren, tagVon } from '../../_lib/redaktionsplan.js';
 
 const KOPF = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -23,7 +25,7 @@ const KOPF = {
 };
 
 const MAX_BILDER = 10;
-const MAX_GEPLANT = 50;   // mehr offene Eintraege sind kein Plan, sondern ein Stau
+const MAX_GEPLANT = 150;  // mehr offene Eintraege sind kein Plan, sondern ein Stau
 
 export async function onRequestGet({ env }) {
   const db = env.DB;
@@ -31,7 +33,7 @@ export async function onRequestGet({ env }) {
 
   const { results } = await db.prepare(
     `SELECT id, zeitpunkt, format, text, bilder, status, fehler, beitrag_id, weg,
-            angelegt, gepostet_am
+            angelegt, gepostet_am, plan, thema, bis, entwurf_id, versuche
        FROM studio_warteschlange
       ORDER BY CASE status WHEN 'geplant' THEN 0 WHEN 'laeuft' THEN 0 ELSE 1 END,
                zeitpunkt`
@@ -41,8 +43,64 @@ export async function onRequestGet({ env }) {
   return antwort({
     ok: true,
     geplant: eintraege.filter(z => z.status === 'geplant' || z.status === 'laeuft'),
-    erledigt: eintraege.filter(z => z.status === 'gepostet' || z.status === 'fehler')
+    erledigt: eintraege.filter(z => z.status === 'gepostet' || z.status === 'fehler'),
+    plan: planStand(eintraege)
   });
+}
+
+// ─── Redaktionsplan ───
+//
+// An ist er, sobald seine Eintraege 'geplant' sind. Ein eigener Merker waere
+// eine zweite Wahrheit, die von der ersten abweichen kann.
+const offenImPlan = z => z.plan && ['plan', 'geplant', 'laeuft'].includes(z.status);
+const fremdeTage = eintraege => eintraege
+  .filter(z => !z.plan && (z.status === 'geplant' || z.status === 'laeuft')).map(z => tagVon(z.zeitpunkt));
+
+function planStand(eintraege) {
+  const im = eintraege.filter(offenImPlan).sort((a, b) => a.zeitpunkt.localeCompare(b.zeitpunkt));
+  const wartet = im.filter(z => z.status === 'plan');
+  // Was beim Einschalten jetzt gleich passieren wuerde.
+  const laufend = im.filter(z => z.status !== 'plan').map(z => tagVon(z.zeitpunkt));
+  const r = einsortieren(wartet, [...fremdeTage(eintraege), ...laufend]);
+  return {
+    an: im.length > wartet.length,
+    eintraege: im,
+    wartet: wartet.length,
+    beimEinschalten: { termine: r.termine, entfallen: r.entfallen }
+  };
+}
+
+async function planSchalten(db, an) {
+  const { results } = await db.prepare(
+    `SELECT id, zeitpunkt, bis, status, plan FROM studio_warteschlange
+      WHERE status IN ('plan', 'geplant', 'laeuft')`
+  ).all();
+  const alle = results || [];
+
+  if (!an) {
+    const r = await db.prepare(
+      "UPDATE studio_warteschlange SET status = 'plan' WHERE plan = 1 AND status = 'geplant'"
+    ).run();
+    return antwort({ ok: true, an: false, beitraege: r.meta.changes });
+  }
+
+  const wartet = alle.filter(z => z.plan && z.status === 'plan');
+  if (!wartet.length) return antwort({ ok: false, fehler: 'Im Redaktionsplan steht nichts, was sich einschalten lässt.' }, 400);
+  const laufend = alle.filter(z => z.plan && z.status !== 'plan').map(z => tagVon(z.zeitpunkt));
+  const { termine, entfallen } = einsortieren(wartet, [...fremdeTage(alle), ...laufend]);
+
+  // Alles oder nichts: ein halb eingeschalteter Plan liesse sich nicht erklaeren.
+  await db.batch([
+    ...termine.map(t => db.prepare(
+      `UPDATE studio_warteschlange SET status = 'geplant', zeitpunkt = ?, versuche = 0, versucht_am = NULL, fehler = NULL
+        WHERE id = ? AND status = 'plan'`
+    ).bind(t.zeitpunkt, t.id)),
+    // Der Anlass ist vorbei. Der Entwurf samt Bildern bleibt.
+    ...entfallen.map(id => db.prepare(
+      "DELETE FROM studio_warteschlange WHERE id = ? AND status = 'plan'"
+    ).bind(id))
+  ]);
+  return antwort({ ok: true, an: true, beitraege: termine.length, entfallen: entfallen.length });
 }
 
 export async function onRequestPost({ env, request }) {
@@ -55,6 +113,7 @@ export async function onRequestPost({ env, request }) {
 
   if (d.aktion === 'sofort')  return sofort(db, env, d, request);
   if (d.aktion === 'nochmal') return nochmal(db, d);
+  if (d.aktion === 'plan-an' || d.aktion === 'plan-aus') return planSchalten(db, d.aktion === 'plan-an');
   return einplanen(db, d, request);
 }
 
@@ -130,7 +189,7 @@ async function sofort(db, env, d, request) {
 
   try {
     const { id, weg } = await beitragPosten(db, env, {
-      bilder, text: zeile.text || '', story: zeile.format === 'story'
+      bilder, text: zeile.text || '', story: zeile.format === 'story', alt: altTexte(zeile.alt)
     });
     await db.prepare(
       `UPDATE studio_warteschlange
@@ -138,6 +197,10 @@ async function sofort(db, env, d, request) {
               gepostet_am = datetime('now')
         WHERE id = ?`
     ).bind(id, weg, zeile.id).run();
+    if (zeile.entwurf_id) {
+      await db.prepare("UPDATE studio_entwuerfe SET verwendet = 'gepostet', verwendet_am = ? WHERE id = ?")
+        .bind(new Date().toISOString(), zeile.entwurf_id).run().catch(() => {});
+    }
     await aufraeumen(db, env, JSON.parse(zeile.bilder || '[]'));
     return antwort({ ok: true, id, weg });
   } catch (err) {
@@ -155,7 +218,7 @@ async function nochmal(db, d) {
   const zeitpunkt = new Date().toISOString();
   const r = await db.prepare(
     `UPDATE studio_warteschlange
-        SET status = 'geplant', fehler = NULL, zeitpunkt = ?
+        SET status = 'geplant', fehler = NULL, zeitpunkt = ?, versucht_am = NULL
       WHERE id = ? AND status = 'fehler'`
   ).bind(zeitpunkt, Number(d.id) || 0).run();
   if (!r.meta.changes) return antwort({ ok: false, fehler: 'Eintrag nicht gefunden oder nicht gescheitert.' }, 404);
@@ -174,7 +237,7 @@ export async function onRequestPut({ env, request }) {
 
   const zeile = await holen(db, d.id);
   if (!zeile) return antwort({ ok: false, fehler: 'Eintrag nicht gefunden.' }, 404);
-  if (zeile.status !== 'geplant') {
+  if (zeile.status !== 'geplant' && zeile.status !== 'plan') {
     return antwort({ ok: false, fehler: 'Nur Geplantes lässt sich noch ändern.' }, 400);
   }
 
@@ -184,6 +247,8 @@ export async function onRequestPut({ env, request }) {
     const z = zeitPruefen(d.zeitpunkt);
     if (!z) return antwort({ ok: false, fehler: 'Kein gültiger Zeitpunkt.' }, 400);
     setzen.push('zeitpunkt = ?'); werte.push(z);
+    // Hinter die Frist geschoben: der neue Termin gilt, die Frist rueckt mit.
+    if (zeile.bis && z > zeile.bis) { setzen.push('bis = ?'); werte.push(new Date(new Date(z).getTime() + 86400000).toISOString()); }
   }
   if (d.text !== undefined) { setzen.push('text = ?'); werte.push(String(d.text).slice(0, 2200)); }
   if (!setzen.length) return antwort({ ok: false, fehler: 'Nichts zu ändern.' }, 400);
@@ -237,6 +302,10 @@ function bilderPruefen(roh, request) {
     .map(String)
     .map(u => u.startsWith(eigene) ? u.slice(eigene.length) : u)
     .filter(p => p.startsWith('/bilder/') && STUDIO_DATEI.test(p.slice(8)));
+}
+
+function altTexte(roh) {
+  try { const a = JSON.parse(roh || '[]'); return Array.isArray(a) ? a : []; } catch { return []; }
 }
 
 // Zwischenkopien wegwerfen: R2-Objekt und Speicherstand-Zeile.

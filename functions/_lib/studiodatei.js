@@ -23,7 +23,7 @@ export async function nochGebraucht(db, schluessel) {
   const muster = '%' + schluessel + '%';
   const [entwurf, offen] = await Promise.all([
     db.prepare('SELECT 1 FROM studio_entwuerfe WHERE bilder LIKE ?').bind(muster).first(),
-    db.prepare("SELECT 1 FROM studio_warteschlange WHERE bilder LIKE ? AND status IN ('geplant', 'laeuft', 'fehler')")
+    db.prepare("SELECT 1 FROM studio_warteschlange WHERE bilder LIKE ? AND status IN ('plan', 'geplant', 'laeuft', 'fehler')")
       .bind(muster).first()
   ]);
   return !!(entwurf || offen);

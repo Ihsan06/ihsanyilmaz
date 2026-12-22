@@ -160,6 +160,8 @@
           <span class="plan-wann-fest">· bearbeitet ${schuetzen(wannKurz(alsDatum(e.geaendert)))}</span>
           ${e.verwendet ? `<span class="ew-marke" title="${schuetzen(schoen(alsDatum(e.verwendet_am)))}">
             ${e.verwendet === 'geplant' ? 'eingeplant' : 'gepostet'} ${schuetzen(wannKurz(alsDatum(e.verwendet_am)))}</span>` : ''}
+          ${e.im_plan ? `<a class="ew-marke ew-im-plan" href="/admin/planen" title="${e.im_plan.an ? 'Der Redaktionsplan läuft' : 'Der Redaktionsplan ist ausgeschaltet'}">
+            im Plan · ${schuetzen(alsDatum(e.im_plan.zeitpunkt).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }))}</a>` : ''}
         </p>
         <label class="ew-name-zeile">
           <input type="text" class="ew-name" value="${schuetzen(e.titel || '')}" maxlength="120"
@@ -253,7 +255,9 @@
         const e = alle.find(x => x.id === id);
         const ja = await frage({
           titel: 'Diesen Entwurf löschen?',
-          text: e && istVideo((e.bilder || [])[0])
+          text: e && e.im_plan
+            ? `„${e.titel || 'Entwurf'}“ steht im Redaktionsplan und wird auch dort entfernt.`
+            : e && istVideo((e.bilder || [])[0])
             ? `„${e.titel || 'Entwurf'}“ wird samt Video gelöscht. Ist es eingeplant, bleibt die Planung bestehen.`
             : `„${(e && e.titel) || 'Entwurf'}“ wird gelöscht. Die Bilder in der Galerie `
               + 'bleiben erhalten – weg ist nur der Entwurf.',

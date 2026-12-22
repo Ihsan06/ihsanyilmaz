@@ -1,14 +1,15 @@
 // Content planen – die Warteschlange fuers zeitversetzte Posten.
 //
-// Oben das Geplante (verschieben, umtexten, sofort rausschicken, loeschen),
-// darunter der Verlauf: was schon draussen ist und was gescheitert ist.
+// Zuoberst der Redaktionsplan: vorbereitete Beitraege, die erst laufen, wenn
+// er hier eingeschaltet ist. Dann das einzeln Geplante (verschieben, umtexten,
+// sofort rausschicken, loeschen), darunter der Verlauf: was schon draussen ist und was gescheitert ist.
 // Gepostet wird nicht von dieser Seite, sondern vom Cron-Worker
 // (worker/planer) – hier wird nur verwaltet.
 
 (function () {
   'use strict';
 
-  const { schuetzen, kachel, zahl } = window.admin;
+  const { schuetzen, kachel, zahl, frage } = window.admin;
   const liste = document.getElementById('plan-liste');
   const verlauf = document.getElementById('plan-verlauf');
   if (!liste || !verlauf) return;
@@ -132,14 +133,16 @@
     // Zaehler in der Ueberschrift, aktuelles Datum rechts daneben – und der
     // Sortierer zeigt sich erst, wenn es etwas zu sortieren gibt.
     const anzahl = document.getElementById('plan-anzahl');
-    if (anzahl) anzahl.textContent = d.geplant.length ? `(${d.geplant.length})` : '';
+    const einzeln = d.geplant.filter(z => !z.plan);
+    if (anzahl) anzahl.textContent = einzeln.length ? `(${einzeln.length})` : '';
     heuteZeigen();
-    if (sortierFeld) sortierFeld.hidden = d.geplant.length < 2;
+    if (sortierFeld) sortierFeld.hidden = einzeln.length < 2;
+    planZeichnen(d.plan);
 
     eintraege.clear();
     d.geplant.concat(d.erledigt).forEach(z => eintraege.set(z.id, z));
 
-    const geplantSortiert = [...d.geplant].sort(SORTIERUNGEN[sortierung]);
+    const geplantSortiert = [...einzeln].sort(SORTIERUNGEN[sortierung]);
 
     liste.innerHTML = geplantSortiert.length
       ? geplantSortiert.map(karte).join('')
@@ -153,6 +156,214 @@
 
     verdrahten(liste);
     verdrahten(verlauf);
+  }
+
+  // ─── Redaktionsplan ───
+
+  let plan = { an: false, eintraege: [] };
+  const rp = document.getElementById('rp');
+  const schalter = document.getElementById('rp-schalter');
+
+  const titelVon = z => String(z.text || '').split('\n')[0].trim() || artVon(z);
+  const tagKurz = d => d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
+  const tagLang = d => d.toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
+  const uhr = d => d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const beitraege = n => n === 1 ? 'ein Beitrag' : `${zahl(n)} Beiträge`;
+
+  // Was sich beim Einschalten aendert, weil Termine schon vorbei sind.
+  function verschiebung() {
+    const e = plan.beimEinschalten || { termine: [], entfallen: [] };
+    const nach = e.termine.filter(t => t.verschoben).length;
+    const weg = e.entfallen.length;
+    return [
+      nach ? (nach === 1 ? 'Ein Termin rückt nach.' : `${zahl(nach)} Termine rücken nach.`) : '',
+      weg ? (weg === 1 ? 'Ein Beitrag entfällt, sein Anlass ist vorbei.'
+        : `${zahl(weg)} Beiträge entfallen, ihr Anlass ist vorbei.`) : ''
+    ].filter(Boolean).join(' ');
+  }
+
+  function planZeichnen(neu) {
+    plan = neu || { an: false, eintraege: [] };
+    const da = plan.eintraege;
+    rp.hidden = !da.length;
+    if (!da.length) return;
+
+    const stand = document.getElementById('rp-stand');
+    stand.textContent = plan.an ? 'läuft' : 'ausgeschaltet';
+    stand.classList.toggle('an', plan.an);
+    // Kommen zum laufenden Plan Beitraege dazu, warten sie auf dieselbe Freigabe.
+    const nachtrag = plan.an && plan.wartet > 0;
+    schalter.textContent = nachtrag ? 'Neue freigeben' : plan.an ? 'Anhalten' : 'Einschalten';
+    schalter.classList.toggle('sm-leise', plan.an && !nachtrag);
+
+    const erster = new Date(da[0].zeitpunkt), letzter = new Date(da[da.length - 1].zeitpunkt);
+    document.getElementById('rp-lage').textContent = plan.an
+      ? `Nächster Beitrag: ${schoen(erster)}. Danach noch ${zahl(da.length - 1)}, der letzte am ${tagLang(letzter)}.`
+        + (nachtrag ? ` ${zahl(plan.wartet)} davon ${plan.wartet === 1 ? 'wartet' : 'warten'} auf Freigabe.` : '')
+      : `${zahl(da.length)} Beiträge bis ${tagLang(letzter)}. Es geht nichts raus, solange der Plan ausgeschaltet ist. `
+        + verschiebung();
+
+    const monate = new Map();
+    da.forEach(z => {
+      const m = new Date(z.zeitpunkt).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+      if (!monate.has(m)) monate.set(m, []);
+      monate.get(m).push(z);
+    });
+    document.getElementById('rp-monate').innerHTML = [...monate].map(([m, zz]) => `
+      <h3 class="rp-monat">${schuetzen(m)}</h3>
+      <div class="rp-raster">${zz.map(stueck).join('')}</div>`).join('');
+  }
+
+  function stueck(z) {
+    const wann = new Date(z.zeitpunkt);
+    const bild = z.bilder.find(p => !/\.mp4$/.test(p));
+    return `<button type="button" class="rp-stueck" data-plan="${z.id}">
+      <span class="rp-bild">
+        ${bild ? `<img src="${schuetzen(bild)}" alt="" loading="lazy" />` : ''}
+        ${istVideo(z) ? '<i class="rp-art">Reel</i>'
+          : z.bilder.length > 1 ? `<i class="rp-art">${z.bilder.length} Bilder</i>` : ''}
+      </span>
+      <span class="rp-wann">${tagKurz(wann)} · ${uhr(wann)}</span>
+      <b>${schuetzen(titelVon(z))}</b>
+      <span class="rp-thema">${schuetzen(z.thema || '')}${z.fehler ? ' · neuer Versuch läuft' : ''}</span>
+    </button>`;
+  }
+
+  schalter?.addEventListener('click', async () => {
+    const an = !plan.an || plan.wartet > 0;
+    let text;
+    if (an) {
+      const t = (plan.beimEinschalten || {}).termine || [];
+      if (!t.length) { alert('Kein Beitrag im Plan hat noch einen möglichen Termin.'); return; }
+      text = `Danach erscheinen ${beitraege(t.length)} von selbst auf @aiy.web. `
+        + `Der erste am ${schoen(new Date(t[0].zeitpunkt))}, der letzte am ${tagLang(new Date(t[t.length - 1].zeitpunkt))}. `
+        + verschiebung();
+    } else {
+      text = 'Ab sofort geht nichts mehr aus dem Plan raus. Die Beiträge bleiben stehen.';
+    }
+    const ja = await frage({
+      titel: an ? 'Redaktionsplan einschalten?' : 'Redaktionsplan anhalten?',
+      text, knopf: an ? 'Einschalten' : 'Anhalten'
+    });
+    if (!ja) return;
+    schalter.disabled = true;
+    await senden('POST', { aktion: an ? 'plan-an' : 'plan-aus' });
+    schalter.disabled = false;
+    laden();
+  });
+
+  document.getElementById('rp-monate')?.addEventListener('click', e => {
+    const k = e.target.closest('[data-plan]');
+    if (k) planOeffnen(Number(k.dataset.plan));
+  });
+
+  // Ein Beitrag aus dem Plan: links wie auf Instagram, rechts Termin und Text.
+  // Mit den Pfeilen geht es durch den ganzen Plan.
+  function planOeffnen(id) {
+    if (document.querySelector('.vp-schleier')) return;
+    const schleier = document.createElement('div');
+    schleier.className = 'vp-schleier';
+    schleier.innerHTML = '<div class="ew-film rp-fenster" role="dialog" aria-modal="true" aria-label="Beitrag aus dem Redaktionsplan"></div>';
+    document.body.append(schleier);
+    document.documentElement.classList.add('vp-offen');
+    const fenster = schleier.firstElementChild;
+    let z = null, bild = 0;
+
+    const feld = n => fenster.querySelector(n);
+    const offen = () => z && (feld('.ew-film-text').value !== (z.text || '')
+      || feld('.vp-wann').value !== ortszeit(new Date(z.zeitpunkt)));
+    // Ungespeichertes geht nicht still verloren.
+    const darfWeg = async () => !offen() || frage({
+      titel: 'Änderung verwerfen?', text: 'Text oder Termin sind geändert, aber nicht gespeichert.', knopf: 'Verwerfen'
+    });
+
+    const zeigen = neu => {
+      const stelle = plan.eintraege.findIndex(x => x.id === neu);
+      if (stelle < 0) { schliessen(); return; }
+      z = plan.eintraege[stelle]; bild = 0;
+      const wann = new Date(z.zeitpunkt);
+      fenster.innerHTML = `<div class="rp-schau" data-igv>${instaVorschau(z, 0)}</div>
+        <div class="ew-film-seite">
+          <div class="rp-blaettern">
+            <button type="button" data-schritt="-1" aria-label="Vorheriger Beitrag" ${stelle ? '' : 'disabled'}>‹</button>
+            <span>${stelle + 1} von ${plan.eintraege.length}</span>
+            <button type="button" data-schritt="1" aria-label="Nächster Beitrag" ${stelle < plan.eintraege.length - 1 ? '' : 'disabled'}>›</button>
+            <span class="rp-thema">${schuetzen(z.thema || '')}</span>
+          </div>
+          <label class="vp-feld"><span>Beschreibung</span>
+            <textarea class="ew-film-text" maxlength="2200">${schuetzen(z.text || '')}</textarea></label>
+          <label class="vp-feld"><span>Termin</span>
+            <input type="datetime-local" class="vp-wann" value="${ortszeit(wann)}" /></label>
+          ${z.bis ? `<p class="rp-bis">Nur bis ${schoen(new Date(z.bis))}, danach entfällt er.</p>` : ''}
+          <p class="ew-film-stand" aria-live="polite"></p>
+          <div class="vp-knoepfe">
+            <button type="button" class="vp-ja" data-sichern disabled>Speichern</button>
+            <button type="button" class="vp-nein" data-raus>Aus dem Plan nehmen</button>
+            <button type="button" class="vp-nein" data-zu>Schließen</button>
+          </div>
+        </div>`;
+      fenster.scrollTop = 0;
+    };
+
+    const schritt = async n => {
+      const stelle = plan.eintraege.findIndex(x => x.id === z.id) + n;
+      if (plan.eintraege[stelle] && await darfWeg()) zeigen(plan.eintraege[stelle].id);
+    };
+    const schliessen = () => {
+      schleier.remove();
+      document.documentElement.classList.remove('vp-offen');
+      document.removeEventListener('keydown', taste);
+    };
+    const zu = async () => { if (await darfWeg()) schliessen(); };
+    const taste = e => {
+      if (document.querySelector('.frage-schicht')) return;
+      if (e.key === 'Escape') zu();
+      if (/^(TEXTAREA|INPUT|VIDEO)$/.test(e.target.tagName)) return;
+      if (e.key === 'ArrowLeft') schritt(-1);
+      if (e.key === 'ArrowRight') schritt(1);
+    };
+    document.addEventListener('keydown', taste);
+    schleier.addEventListener('mousedown', e => { if (e.target === schleier) zu(); });
+    fenster.addEventListener('input', () => { feld('[data-sichern]').disabled = !offen(); });
+
+    fenster.addEventListener('click', async e => {
+      const k = e.target.closest('button, [data-schau-bild]');
+      if (!k) return;
+      if (k.matches('[data-schau-bild]')) {
+        if (z.bilder.length < 2) return;
+        bild = (bild + 1) % z.bilder.length;
+        feld('[data-igv]').innerHTML = instaVorschau(z, bild);
+      } else if (k.dataset.schritt) schritt(Number(k.dataset.schritt));
+      else if (k.matches('[data-zu]')) zu();
+      else if (k.matches('[data-sichern]')) {
+        const wann = new Date(feld('.vp-wann').value);
+        if (isNaN(wann.getTime())) { feld('.vp-wann').focus(); return; }
+        const neu = { id: z.id, text: feld('.ew-film-text').value };
+        if (feld('.vp-wann').value !== ortszeit(new Date(z.zeitpunkt))) neu.zeitpunkt = wann.toISOString();
+        k.disabled = true;
+        if (!await senden('PUT', neu)) { k.disabled = false; return; }
+        await laden();
+        zeigen(z.id);
+        if (z) feld('.ew-film-stand').textContent = 'Gespeichert';
+      } else if (k.matches('[data-raus]')) {
+        const ja = await frage({
+          titel: 'Aus dem Plan nehmen?', knopf: 'Herausnehmen',
+          text: `„${titelVon(z)}“ erscheint dann nicht. ${z.entwurf_id ? 'Der Entwurf bleibt erhalten.' : ''}`
+        });
+        if (!ja) return;
+        const stelle = plan.eintraege.findIndex(x => x.id === z.id);
+        try {
+          const a = await fetch('/api/studio/warteschlange?id=' + z.id, { method: 'DELETE', credentials: 'same-origin' });
+          const d = await a.json();
+          if (!d || !d.ok) throw new Error((d && d.fehler) || 'HTTP ' + a.status);
+        } catch (err) { alert('Ging nicht: ' + err.message); return; }
+        await laden();
+        const naechster = plan.eintraege[Math.min(stelle, plan.eintraege.length - 1)];
+        if (naechster) zeigen(naechster.id); else schliessen();
+      }
+    });
+
+    zeigen(id);
   }
 
   // ─── Nach dem Posten ───

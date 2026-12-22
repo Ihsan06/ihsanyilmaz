@@ -23,9 +23,16 @@ const ABSTAENDE = [250, 400, 650, 900, 1300, 1800, 2400, 3000, 3500];
 const ABSTAENDE_VIDEO = [5, 10, 15, 20, 30, 40, 60, 60, 60].map(s => s * 1000);
 const JE_LAUF = 3;        // mehr als drei je Lauf waere kein Zeitplan, sondern ein Schwall
 
+// Fuer Beitraege aus dem Redaktionsplan (plan = 1). Den schaut niemand taeglich
+// an, deshalb hilft er sich bei Stoerungen selbst.
+const VERSUCHE = 3;                          // so oft wird es probiert
+const PAUSEN = [0, 20 * 60000, 2 * 3600000]; // Wartezeit vor dem naechsten Anlauf
+const HAENGT = 20 * 60000;                   // so lange braucht kein Lauf
+const ENDE_IN = 14 * 86400000;               // so frueh kommt der Hinweis, dass der Plan auslaeuft
+
 export default {
   async scheduled(ereignis, env, ctx) {
-    ctx.waitUntil(Promise.allSettled([faelligesPosten(env), taeglich(env)]));
+    ctx.waitUntil(Promise.allSettled([faelligesPosten(env), taeglich(env), planPruefen(env)]));
   }
 };
 
@@ -66,51 +73,157 @@ async function taeglich(env) {
 
 async function faelligesPosten(env) {
   const db = env.DB;
-  const jetzt = new Date().toISOString();
+  await haengendesLoesen(db, env);
+  const jetzt = new Date();
 
+  // Etwas mehr holen als noetig: Plan-Eintraege in der Pause zwischen zwei
+  // Anlaeufen sollen andere faellige Beitraege nicht blockieren.
   const { results } = await db.prepare(
-    `SELECT id, zeitpunkt, format, text, bilder FROM studio_warteschlange
+    `SELECT id, zeitpunkt, format, text, bilder, plan, bis, entwurf_id, alt, versuche, versucht_am
+       FROM studio_warteschlange
       WHERE status = 'geplant' AND zeitpunkt <= ?
       ORDER BY zeitpunkt LIMIT ?`
-  ).bind(jetzt, JE_LAUF).all();
+  ).bind(jetzt.toISOString(), JE_LAUF * 5).all();
 
+  let dran = 0;
   for (const zeile of results || []) {
+    if (dran >= JE_LAUF) break;
+    if (zeile.plan && !(await planDarf(db, zeile, jetzt))) continue;
+    dran++;
+
     // Erst beanspruchen (geplant -> laeuft): laeuft ein zweiter Lauf oder der
     // "Jetzt veröffentlichen"-Knopf zeitgleich, nimmt nur einer den Eintrag.
+    // Wird der Redaktionsplan in diesem Moment angehalten, greift das auch.
     const claim = await db.prepare(
-      `UPDATE studio_warteschlange SET status = 'laeuft' WHERE id = ? AND status = 'geplant'`
-    ).bind(zeile.id).run();
+      `UPDATE studio_warteschlange SET status = 'laeuft', versucht_am = ? WHERE id = ? AND status = 'geplant'`
+    ).bind(new Date().toISOString(), zeile.id).run();
     if (!claim.meta.changes) continue;
 
     const pfade = JSON.parse(zeile.bilder || '[]');
     try {
-      const { id, weg } = await beitragPosten(db, env, {
-        bilder: pfade.map(p => DOMAIN + p),
-        text: zeile.text || '',
-        story: zeile.format === 'story'
-      });
+      const { id, weg } = (zeile.versuche ? await schonDraussen(db, env, zeile.text) : null)
+        || await beitragPosten(db, env, {
+          bilder: pfade.map(p => DOMAIN + p),
+          text: zeile.text || '',
+          story: zeile.format === 'story',
+          alt: altTexte(zeile.alt)
+        });
       await db.prepare(
         `UPDATE studio_warteschlange
             SET status = 'gepostet', beitrag_id = ?, weg = ?, fehler = NULL,
                 gepostet_am = datetime('now')
           WHERE id = ?`
       ).bind(id, weg, zeile.id).run();
+      if (zeile.entwurf_id) {
+        await db.prepare("UPDATE studio_entwuerfe SET verwendet = 'gepostet', verwendet_am = ? WHERE id = ?")
+          .bind(new Date().toISOString(), zeile.entwurf_id).run();
+      }
       await aufraeumen(db, env, pfade);
       console.log(`Eintrag ${zeile.id} gepostet: ${id}`);
     } catch (err) {
       console.error(`Eintrag ${zeile.id} gescheitert:`, err);
-      // Die Bilder bleiben liegen – auf der Planen-Seite gibt es
-      // "Noch einmal versuchen".
-      await db.prepare(
-        `UPDATE studio_warteschlange SET status = 'fehler', fehler = ? WHERE id = ?`
-      ).bind(String(err && err.message || err), zeile.id).run();
+      await gescheitert(db, env, zeile, String(err && err.message || err));
     }
   }
 }
 
+// Darf dieser Beitrag aus dem Redaktionsplan jetzt raus?
+async function planDarf(db, zeile, jetzt) {
+  // Der Anlass ist vorbei – ein Weihnachtsgruss im Januar hilft niemandem.
+  if (zeile.bis && zeile.bis < jetzt.toISOString()) {
+    await db.prepare(
+      "UPDATE studio_warteschlange SET status = 'fehler', fehler = ? WHERE id = ? AND status = 'geplant'"
+    ).bind('Nicht mehr gepostet: Der Anlass ist vorbei.', zeile.id).run();
+    return false;
+  }
+  const pause = PAUSEN[Math.min(zeile.versuche, PAUSEN.length - 1)];
+  if (zeile.versucht_am && jetzt - new Date(zeile.versucht_am) < pause) return false;
+  // Nach einem Ausfall liegt ein Stapel da. Der geht einzeln raus, einer am Tag.
+  if (jetzt - new Date(zeile.zeitpunkt) > 86400000) {
+    const eben = await db.prepare(
+      `SELECT 1 FROM studio_warteschlange WHERE plan = 1 AND status = 'gepostet'
+          AND gepostet_am > datetime('now', '-20 hours') LIMIT 1`
+    ).first();
+    if (eben) return false;
+  }
+  return true;
+}
+
+// Die Bilder bleiben liegen. Eigene Beitraege warten auf "Noch einmal
+// versuchen", Beitraege aus dem Redaktionsplan kommen von selbst wieder dran.
+async function gescheitert(db, env, zeile, fehler) {
+  const versuche = (zeile.versuche || 0) + 1;
+  const weiter = zeile.plan && versuche < VERSUCHE;
+  await db.prepare(
+    'UPDATE studio_warteschlange SET status = ?, fehler = ?, versuche = ? WHERE id = ?'
+  ).bind(weiter ? 'geplant' : 'fehler', fehler, versuche, zeile.id).run();
+  if (zeile.plan && !weiter) await melden(db, 'fehler', zeile.id);
+}
+
+// Bricht ein Lauf mittendrin ab, bliebe der Eintrag fuer immer auf 'laeuft'.
+async function haengendesLoesen(db, env) {
+  const { results } = await db.prepare(
+    `SELECT id, plan, versuche FROM studio_warteschlange
+      WHERE plan = 1 AND status = 'laeuft' AND versucht_am < ?`
+  ).bind(new Date(Date.now() - HAENGT).toISOString()).all();
+  for (const z of results || []) await gescheitert(db, env, z, 'Der Vorgang ist abgebrochen.');
+}
+
+// Vor jedem weiteren Anlauf nachsehen, ob der Beitrag nicht doch schon steht:
+// die Antwort von Instagram kann verloren gehen, nachdem er veroeffentlicht
+// wurde. Sonst stuende er zweimal im Profil.
+async function schonDraussen(db, env, text) {
+  const glatt = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+  if (!glatt(text)) return null;
+  const token = await tokenHolen(db, env);
+  if (!token) return null;
+  const d = await fragen(`${BASIS}/me/media?fields=id,caption,permalink,timestamp&limit=6&access_token=${enc(token)}`);
+  const m = (d.data || []).find(x =>
+    glatt(x.caption) === glatt(text) && Date.now() - new Date(x.timestamp) < 3 * 86400000);
+  return m ? { id: m.id, weg: m.permalink || '' } : null;
+}
+
+// Laeuft der Redaktionsplan bald aus? Einmal Bescheid geben, je letztem Termin.
+async function planPruefen(env) {
+  const db = env.DB;
+  const z = await db.prepare(
+    "SELECT MAX(zeitpunkt) AS letzter FROM studio_warteschlange WHERE plan = 1 AND status = 'geplant'"
+  ).first();
+  if (!z || !z.letzter || new Date(z.letzter) - Date.now() > ENDE_IN) return;
+  const neu = await db.prepare(
+    `INSERT INTO studio_zugaenge (name, wert, erneuert) VALUES ('plan_ende_gemeldet', ?1, ?2)
+     ON CONFLICT(name) DO UPDATE SET wert = ?1, erneuert = ?2 WHERE wert IS NOT ?1`
+  ).bind(z.letzter, new Date().toISOString()).run();
+  if (neu.meta.changes) await melden(db, 'ende', 0);
+}
+
+// Nachricht an mich. Mails kann nur die Website verschicken, dort liegen die
+// Zugaenge. Der Planer legt deshalb einen Einmal-Schluessel in die gemeinsame
+// Datenbank und ruft functions/api/planer-meldung.js damit auf; was in der
+// Mail steht, liest die Website selbst aus der Datenbank.
+async function melden(db, art, id) {
+  try {
+    await db.prepare("DELETE FROM studio_zugaenge WHERE name LIKE 'meldung:%' AND erneuert < ?")
+      .bind(new Date(Date.now() - 86400000).toISOString()).run();
+    const schluessel = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join('');
+    await db.prepare(
+      `INSERT INTO studio_zugaenge (name, wert, erneuert) VALUES (?, ?, ?)
+       ON CONFLICT(name) DO UPDATE SET wert = excluded.wert, erneuert = excluded.erneuert`
+    ).bind('meldung:' + schluessel, JSON.stringify({ art, id }), new Date().toISOString()).run();
+    const a = await fetch(DOMAIN + '/api/planer-meldung', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ schluessel })
+    });
+    if (!a.ok) console.error('Meldung:', a.status);
+  } catch (err) { console.error('Meldung:', err); }
+}
+
+function altTexte(roh) {
+  try { const a = JSON.parse(roh || '[]'); return Array.isArray(a) ? a : []; } catch { return []; }
+}
+
 // ─── Instagram (Kern wie in veroeffentlichen.js) ───
 
-async function beitragPosten(db, env, { bilder, text, story }) {
+async function beitragPosten(db, env, { bilder, text, story, alt = [] }) {
   const token = await tokenHolen(db, env);
   if (!token) throw new Error('Kein Zugriffstoken hinterlegt.');
 
@@ -121,8 +234,8 @@ async function beitragPosten(db, env, { bilder, text, story }) {
     : story
       ? await anlegen(id, token, { image_url: bilder[0], media_type: 'STORIES' })
       : (bilder.length === 1
-        ? await anlegen(id, token, { image_url: bilder[0], caption: text })
-        : await galerie(id, token, bilder, text));
+        ? await bildAnlegen(id, token, { image_url: bilder[0], caption: text }, alt[0])
+        : await galerie(id, token, bilder, text, alt));
 
   await fertig(container, token, video ? ABSTAENDE_VIDEO : ABSTAENDE);
   const beitrag = await freigeben(id, container, token);
@@ -144,11 +257,23 @@ async function anlegen(id, token, felder) {
   return d.id;
 }
 
-async function galerie(id, token, bilder, text) {
+// Bildbeschreibung fuer Vorlesegeraete und Suche. Nimmt Instagram sie nicht
+// an, geht das Bild ohne raus – daran soll kein Beitrag scheitern.
+async function bildAnlegen(id, token, felder, alt) {
+  if (!alt) return anlegen(id, token, felder);
+  try {
+    return await anlegen(id, token, { ...felder, alt_text: String(alt).slice(0, 1000) });
+  } catch (err) {
+    console.error('Bild mit Beschreibung:', err);
+    return anlegen(id, token, felder);
+  }
+}
+
+async function galerie(id, token, bilder, text, alt = []) {
   // Nebeneinander statt nacheinander; Promise.all haelt die Reihenfolge, und
   // die bestimmt, wie die Galerie durchgeblaettert wird.
   const kinder = await Promise.all(
-    bilder.map(u => anlegen(id, token, { image_url: u, is_carousel_item: 'true' }))
+    bilder.map((u, i) => bildAnlegen(id, token, { image_url: u, is_carousel_item: 'true' }, alt[i]))
   );
   return anlegen(id, token, {
     media_type: 'CAROUSEL',
@@ -253,7 +378,7 @@ async function aufraeumen(db, env, pfade) {
         `SELECT 1 FROM studio_entwuerfe WHERE bilder LIKE ?1
          UNION ALL
          SELECT 1 FROM studio_warteschlange
-          WHERE bilder LIKE ?1 AND status IN ('geplant', 'laeuft', 'fehler') LIMIT 1`
+          WHERE bilder LIKE ?1 AND status IN ('plan', 'geplant', 'laeuft', 'fehler') LIMIT 1`
       ).bind(muster).first();
       if (gebraucht) continue;
       if (env.BILDER) await env.BILDER.delete(schluessel);

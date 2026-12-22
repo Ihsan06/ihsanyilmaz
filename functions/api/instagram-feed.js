@@ -60,14 +60,19 @@ export async function onRequestGet({ env, waitUntil, request }) {
   }
 }
 
-// Frischester Token gewinnt: die Profilseite verlaengert ihn still und legt
-// ihn in der Datenbank ab. Das Secret ist nur die Erst-Einrichtung.
+// Der Planer (worker/planer) verlaengert den Zugang jede Woche und legt ihn in
+// studio_zugaenge ab – der ist der frischeste. Danach der aeltere Stand aus den
+// Einstellungen, zuletzt das Secret aus der Erst-Einrichtung.
 async function tokenHolen(env) {
-  try {
-    const r = await env.DB.prepare('SELECT wert FROM einstellungen WHERE schluessel = ?')
-      .bind('ig_token').first();
-    if (r && r.wert) return r.wert;
-  } catch { /* Tabelle kann fehlen */ }
+  for (const [sql, name] of [
+    ['SELECT wert FROM studio_zugaenge WHERE name = ?', 'instagram'],
+    ['SELECT wert FROM einstellungen WHERE schluessel = ?', 'ig_token'],
+  ]) {
+    try {
+      const r = await env.DB.prepare(sql).bind(name).first();
+      if (r && r.wert) return r.wert;
+    } catch { /* Tabelle kann fehlen */ }
+  }
   return env.INSTAGRAM_TOKEN || null;
 }
 

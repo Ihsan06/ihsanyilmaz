@@ -35,6 +35,8 @@ const erlaubt = u => u.startsWith('/bilder/') && STUDIO_DATEI.test(u.slice(8));
 
 const antwort = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: KOPF });
 const jetzt = () => new Date().toISOString();
+// Der noch nicht erschienene Beitrag, den der Redaktionsplan aus einem Entwurf hat.
+const AUS_DEM_PLAN = "WHERE entwurf_id = ? AND plan = 1 AND status IN ('plan', 'geplant')";
 
 export async function onRequestGet({ env, request }) {
   const db = env.DB;
@@ -47,10 +49,18 @@ export async function onRequestGet({ env, request }) {
     return antwort({ ok: true, entwurf: aufbereiten(z) });
   }
 
-  const { results } = await db.prepare(
-    'SELECT * FROM studio_entwuerfe ORDER BY geaendert DESC'
-  ).all();
-  return antwort({ ok: true, entwuerfe: (results || []).map(aufbereiten) });
+  const [{ results }, plan] = await Promise.all([
+    db.prepare('SELECT * FROM studio_entwuerfe ORDER BY geaendert DESC').all(),
+    db.prepare(
+      `SELECT entwurf_id, zeitpunkt, status FROM studio_warteschlange
+        WHERE plan = 1 AND entwurf_id IS NOT NULL AND status IN ('plan', 'geplant', 'laeuft')`
+    ).all()
+  ]);
+  const imPlan = new Map((plan.results || []).map(p => [p.entwurf_id, p]));
+  return antwort({ ok: true, entwuerfe: (results || []).map(z => {
+    const p = imPlan.get(z.id);
+    return { ...aufbereiten(z), im_plan: p ? { zeitpunkt: p.zeitpunkt, an: p.status !== 'plan' } : null };
+  }) });
 }
 
 export async function onRequestPost({ env, request }) {
@@ -116,6 +126,11 @@ export async function onRequestPut({ env, request }) {
   ).bind(e.format, e.quelle, alt.titel_fest ? alt.titel : e.titel, e.text,
          JSON.stringify(e.bilder), e.fahrzeug, e.zustand, jetzt(), alt.id).run();
 
+  // Steht der Entwurf im Redaktionsplan, gilt der neue Text auch dort.
+  if (e.text !== (alt.text || '')) {
+    await db.prepare(`UPDATE studio_warteschlange SET text = ? ${AUS_DEM_PLAN}`).bind(e.text, alt.id).run();
+  }
+
   return antwort({ ok: true, entwurf: aufbereiten(await holen(db, alt.id)) });
 }
 
@@ -125,6 +140,9 @@ export async function onRequestDelete({ env, request }) {
 
   const id = Number(new URL(request.url).searchParams.get('id')) || 0;
   const alt = await holen(db, id);
+  // Wer den Entwurf loescht, will den Beitrag nicht: aus dem Redaktionsplan
+  // geht er mit.
+  await db.prepare(`DELETE FROM studio_warteschlange ${AUS_DEM_PLAN}`).bind(id).run();
   const r = await db.prepare('DELETE FROM studio_entwuerfe WHERE id = ?').bind(id).run();
   if (!r.meta || !r.meta.changes) {
     return antwort({ ok: false, fehler: 'Diesen Entwurf gibt es nicht mehr.' }, 404);
@@ -192,6 +210,8 @@ async function vermerken(db, d) {
   if (!r.meta || !r.meta.changes) {
     return antwort({ ok: false, fehler: 'Diesen Entwurf gibt es nicht mehr.' }, 404);
   }
+  // Von Hand gepostet oder eingeplant: im Redaktionsplan waere er doppelt.
+  await db.prepare(`DELETE FROM studio_warteschlange ${AUS_DEM_PLAN}`).bind(Number(d.id) || 0).run();
   return antwort({ ok: true });
 }
 
