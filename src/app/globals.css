@@ -428,6 +428,13 @@ html, body {
   background:linear-gradient(180deg, rgba(10,15,20,.35) 0%, rgba(10,15,20,.18) 45%, rgba(10,15,20,.10) 78%, var(--g-grund, #0A0F14) 100%);
 }
 
+/* Projekte: dasselbe Wasser, ruhiger. Oben kommt es aus der Flaeche, unten laeuft es in den naechsten Abschnitt aus. */
+.abschnitt-wellen { position:absolute; inset:0; z-index:0; pointer-events:none; }
+.abschnitt-wellen::after {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(180deg, var(--bg) 0%, color-mix(in srgb, var(--bg) 30%, transparent) 26%, color-mix(in srgb, var(--bg) 14%, transparent) 62%, var(--g-grund, #0A0F14) 100%);
+}
+
 /* Hero-Text über dem Foto klar lesbar machen */
 .hero-bg h1 { font-weight:700; text-shadow:0 1px 18px rgba(0,0,0,0.7); }
 .hero-bg .hero-sub { text-shadow:0 1px 14px rgba(0,0,0,0.78); }

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { GeoAnsicht, geoDauer } from "./Geo";
 import { LeistungZeile, ANZAHL_ANSICHTEN } from "./Leistungen";
-import Wellen from "./Wellen";
+import Wellen, { TEMPO } from "./Wellen";
 import { useSprache } from "@/lib/sprache";
 
 // Der Einstieg als Slider ueber vier Kapitel: die drei Leistungen und zum
@@ -17,7 +17,6 @@ import { useSprache } from "@/lib/sprache";
 // Pfeile oben mittig, die Kapitelreiter unten mittig.
 
 const ANSICHT_DAUER = 6000;   // im Gestalter unter „Startbereich“ einstellbar
-const TEMPO: Record<string, number> = { still: 0, ruhig: 0.5, normal: 1, lebhaft: 1.9 };
 
 export default function Hero() {
   const { t, sprache, stand, halten } = useSprache();

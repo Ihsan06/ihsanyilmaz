@@ -375,6 +375,7 @@ export function gestaltungCss(s, { entwurf = false } = {}) {
       z.push(`background:linear-gradient(rgba(10,15,20,${d}),rgba(10,15,20,${d})),url(${e.foto}) ${x}% ${y}%/cover no-repeat`);
     }
     if (z.length) r.push(`#${a.id}{${z.join(';')}}`);
+    if (e.farbe || (e.foto && e.foto !== 'aus')) r.push(`#${a.id} .abschnitt-wellen{display:none}`);   // eigene Wahl statt der Wellen
     if (a.foto && (e.foto || e.schleier != null || e.fokus)) {
       if (e.foto === 'aus') r.push(`#${a.id} .projekte-bg{display:none}`);
       else { const d = (e.schleier ?? 86) / 100, [x, y] = e.fokus || [50, 50]; r.push(`#${a.id} .projekte-bg{background-image:linear-gradient(rgba(14,21,28,${d}),rgba(14,21,28,${d})),url(${e.foto || a.foto});background-position:${x}% ${y}%${e.foto ? ';filter:none' : ''}}`); }

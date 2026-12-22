@@ -2,6 +2,7 @@
 import { useRef } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useSichtbar, useSprache } from "@/lib/sprache";
+import Wellen, { TEMPO } from "./Wellen";
 
 // Projekte als eine Zeile zum Wischen/Scrollen: Kacheln rasten ein, die
 // Pfeile schieben um eine Kachel weiter. Tag und Status je Projekt stehen
@@ -15,7 +16,7 @@ const META: { tag: "web" | "automatisierung"; status: "online" | "inArbeit" }[] 
 ];
 
 export default function Portfolio() {
-  const { t } = useSprache();
+  const { t, stand } = useSprache();
   const p = t.projekte;
   const sichtbar = useSichtbar();
   const leiste = useRef<HTMLDivElement>(null);
@@ -29,8 +30,9 @@ export default function Portfolio() {
   if (!sichtbar("projekte")) return null;
 
   return (
-    <section id="projekte" className="surface-tief py-16">
-      <div className="max-w-7xl mx-auto px-6 lg:px-8">
+    <section id="projekte" className="relative overflow-hidden surface-tief py-16">
+      <div className="abschnitt-wellen" aria-hidden="true"><Wellen abschnitt tempo={(TEMPO[stand.werte?.["start.tempo"] ?? "normal"] ?? 1) * 0.7} /></div>
+      <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-8">
         <h2 className="display-h text-3xl md:text-4xl text-[var(--fg)] mb-8" data-t="projekte.titel">{p.titel}</h2>
 
         <div ref={leiste} className="projekt-leiste">
