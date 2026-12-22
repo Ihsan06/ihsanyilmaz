@@ -21,9 +21,44 @@ const JE_LAUF = 3;        // mehr als drei je Lauf waere kein Zeitplan, sondern 
 
 export default {
   async scheduled(ereignis, env, ctx) {
-    ctx.waitUntil(faelligesPosten(env));
+    ctx.waitUntil(Promise.allSettled([faelligesPosten(env), taeglich(env)]));
   }
 };
+
+// Einmal am Tag: Follower-Stand festhalten und den Instagram-Zugang
+// verlaengern. Beides geschah frueher nur, wenn jemand die Instagram-Seite im
+// Adminbereich oeffnete – blieb der Besuch 60 Tage aus, waere der Zugang
+// abgelaufen und nichts mehr gepostet worden.
+const ERNEUERN_AB_TAGEN = 7;
+
+async function taeglich(env) {
+  const db = env.DB;
+  const heute = new Date().toISOString().slice(0, 10);
+  const schon = await db.prepare(
+    "SELECT id FROM studio_instagram WHERE substr(zeitpunkt, 1, 10) = ? AND quelle = 'api'"
+  ).bind(heute).first();
+  if (schon) return;
+  const token = await tokenHolen(db, env);
+  if (!token) return;
+
+  const p = await fragen(`${BASIS}/me?fields=followers_count,media_count&access_token=${enc(token)}`);
+  if (p.followers_count != null) {
+    await db.prepare(
+      "INSERT INTO studio_instagram (zeitpunkt, follower, beitraege, quelle) VALUES (?, ?, ?, 'api')"
+    ).bind(new Date().toISOString(), p.followers_count, p.media_count ?? null).run();
+  }
+
+  const z = await db.prepare("SELECT erneuert FROM studio_zugaenge WHERE name = 'instagram'").first();
+  const alter = z && z.erneuert ? (Date.now() - new Date(z.erneuert)) / 86400000 : Infinity;
+  if (alter < ERNEUERN_AB_TAGEN) return;
+  const d = await fragen(`${BASIS}/refresh_access_token?grant_type=ig_refresh_token&access_token=${enc(token)}`);
+  if (!d.access_token) return;
+  await db.prepare(
+    `INSERT INTO studio_zugaenge (name, wert, erneuert) VALUES ('instagram', ?, ?)
+     ON CONFLICT(name) DO UPDATE SET wert = excluded.wert, erneuert = excluded.erneuert`
+  ).bind(d.access_token, new Date().toISOString()).run();
+  console.log('Instagram-Zugang verlaengert');
+}
 
 async function faelligesPosten(env) {
   const db = env.DB;
@@ -83,10 +118,7 @@ async function beitragPosten(db, env, { bilder, text, story }) {
       : await galerie(id, token, bilder, text));
 
   await fertig(container, token);
-  const beitrag = await fragen(
-    `${BASIS}/${id}/media_publish?creation_id=${enc(container)}&access_token=${enc(token)}`,
-    'POST'
-  );
+  const beitrag = await freigeben(id, container, token);
   if (!beitrag || !beitrag.id) throw new Error('Instagram hat keine Beitrags-ID zurückgegeben.');
 
   let weg = '';
@@ -130,6 +162,26 @@ async function fertig(container, token) {
     if (i < ABSTAENDE.length) await new Promise(r => setTimeout(r, ABSTAENDE[i]));
   }
   throw new Error('Instagram hat das Bild nicht rechtzeitig verarbeitet.');
+}
+
+// "FINISHED" heisst bei Instagram nicht immer sofort veroeffentlichbar: am
+// 21.11.2026 blieben zwei Stories mit "The media is not ready to be published"
+// haengen, obwohl der Container fertig gemeldet war. Genau diesen Fall noch
+// ein paar Mal versuchen, alles andere sofort durchreichen.
+const NOCH_NICHT = /not ready|is not available|try again|noch nicht/i;
+const PUBLIZIEREN = [2000, 4000, 6000, 8000];
+async function freigeben(id, container, token) {
+  for (let i = 0; ; i++) {
+    try {
+      return await fragen(
+        `${BASIS}/${id}/media_publish?creation_id=${enc(container)}&access_token=${enc(token)}`,
+        'POST'
+      );
+    } catch (err) {
+      if (i >= PUBLIZIEREN.length || !NOCH_NICHT.test(String(err && err.message))) throw err;
+      await new Promise(r => setTimeout(r, PUBLIZIEREN[i]));
+    }
+  }
 }
 
 async function kontoId(token) {

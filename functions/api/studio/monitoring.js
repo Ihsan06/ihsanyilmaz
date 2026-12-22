@@ -23,6 +23,12 @@ const KOPF = {
 // leere Balken. Deshalb hier eine Grenze mit klarer Meldung.
 const MAX_TAGE = 180;
 
+// Eine einzelne Abfrage an Cloudflare Web Analytics darf hoechstens 93 Tage
+// ueberspannen ("cannot request a time range wider than 13w2d"), auch wenn
+// die Daten laenger vorgehalten werden. Die Besucherzahlen holen wir deshalb
+// fuer hoechstens 92 Tage – ein Tag Luft, weil "bis" mitten im Tag liegt.
+const BESUCHER_MAX_TAGE = 92;
+
 // Der Bildspeicher ist auf 9,5 GB gedeckelt (siehe bild.js) – hier nur zum
 // Anzeigen des Fuellstands.
 const SPEICHER_GRENZE = 9.5 * 1024 * 1024 * 1024;
@@ -58,10 +64,9 @@ export async function onRequestGet({ env, request }) {
   const von = alles ? await ersterTag(env, bis) : zeitraum.von;
   const tage = alles ? Math.max(1, Math.ceil((bis - von) / 86400000)) : zeitraum.tage;
 
-  // Besucherzahlen hoechstens fuer die letzten MAX_TAGE Tage – aeltere haelt
-  // Cloudflare im Gratistarif nicht vor. Die Anfragen gehen weiter zurueck,
-  // die stehen in der eigenen Datenbank.
-  const grenze = new Date(bis.getTime() - MAX_TAGE * 86400000);
+  // Besucherzahlen hoechstens fuer die letzten BESUCHER_MAX_TAGE Tage. Die
+  // Anfragen gehen weiter zurueck, die stehen in der eigenen Datenbank.
+  const grenze = new Date(bis.getTime() - BESUCHER_MAX_TAGE * 86400000);
   const besucherVon = von < grenze ? grenze : von;
 
   // Gleich langer Zeitraum unmittelbar davor – nur fuer die Vergleichspfeile
@@ -89,9 +94,11 @@ export async function onRequestGet({ env, request }) {
 // Nur die Summen des Vorzeitraums. Bewusst ohne Verlauf und Listen – die
 // will an dieser Stelle niemand sehen, und jede Abfrage kostet Zeit.
 async function vergleich(env, von, bis) {
+  // Ueber die Grenze hinaus gibt es keinen ehrlichen Vergleich – dann ohne Pfeil.
+  const zuLang = bis - von > BESUCHER_MAX_TAGE * 86400000;
   const [a, b] = await Promise.all([
     anfrageZahlen(env, von, bis).catch(() => null),
-    besucherZahlen(env, von, bis).catch(() => null)
+    zuLang ? null : besucherZahlen(env, von, bis).catch(() => null)
   ]);
   if (!a && !b) return null;
   return {
@@ -296,7 +303,7 @@ async function besucherZahlen(env, von, bis) {
 
   return {
     ok: true,
-    // Kann spaeter beginnen als der gewaehlte Zeitraum – siehe MAX_TAGE.
+    // Kann spaeter beginnen als der gewaehlte Zeitraum – siehe BESUCHER_MAX_TAGE.
     // Die Seite schreibt daraus einen Hinweis, sonst sieht der abgeschnittene
     // Anfang wie ein Einbruch aus.
     von: von.toISOString(),

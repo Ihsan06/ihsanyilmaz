@@ -84,10 +84,7 @@ export async function beitragPosten(db, env, { bilder, text, story }) {
       : await galerie(id, token, bilder, text));
 
   await fertig(container, token);
-  const beitrag = await fragen(
-    `${BASIS}/${id}/media_publish?creation_id=${enc(container)}&access_token=${enc(token)}`,
-    'POST'
-  );
+  const beitrag = await freigeben(id, container, token);
   if (!beitrag || !beitrag.id) throw new Error('Instagram hat keine Beitrags-ID zurückgegeben.');
 
   // Der Weg zum fertigen Beitrag – damit die Adminseite gleich hinzeigen kann.
@@ -139,6 +136,26 @@ async function fertig(container, token) {
     if (i < ABSTAENDE.length) await new Promise(r => setTimeout(r, ABSTAENDE[i]));
   }
   throw new Error('Instagram hat das Bild nicht rechtzeitig verarbeitet. Bitte noch einmal versuchen.');
+}
+
+// "FINISHED" heisst bei Instagram nicht immer sofort veroeffentlichbar: am
+// 21.11.2026 blieben zwei Stories mit "The media is not ready to be published"
+// haengen, obwohl der Container fertig gemeldet war. Genau diesen Fall noch
+// ein paar Mal versuchen, alles andere sofort durchreichen.
+const NOCH_NICHT = /not ready|is not available|try again|noch nicht/i;
+const PUBLIZIEREN = [2000, 4000, 6000, 8000];
+async function freigeben(id, container, token) {
+  for (let i = 0; ; i++) {
+    try {
+      return await fragen(
+        `${BASIS}/${id}/media_publish?creation_id=${enc(container)}&access_token=${enc(token)}`,
+        'POST'
+      );
+    } catch (err) {
+      if (i >= PUBLIZIEREN.length || !NOCH_NICHT.test(String(err && err.message))) throw err;
+      await new Promise(r => setTimeout(r, PUBLIZIEREN[i]));
+    }
+  }
 }
 
 // ─── Kleinkram ───
