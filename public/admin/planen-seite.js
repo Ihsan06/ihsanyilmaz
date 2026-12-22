@@ -83,6 +83,10 @@
   // braucht Text und Bilder, ohne sie erneut vom Server zu holen.
   const eintraege = new Map();
 
+  // Ein Video-Beitrag (Reel) ist [Video, Titelbild].
+  const istVideo = z => /\.mp4$/.test(String((z.bilder || [])[0] || ''));
+  const artVon = z => istVideo(z) ? 'Reel' : z.format === 'story' ? 'Story' : 'Beitrag';
+
   // ─── Delta zum Jetzt ───
   //
   // Neben jedem Zeitfeld steht klein, wie weit der Zeitpunkt von jetzt
@@ -211,7 +215,8 @@
     const sichtbar = text.slice(0, VORSCHAU_ZEICHEN);
     const rest = text.slice(VORSCHAU_ZEICHEN);
     const bild = schuetzen(z.bilder[stelle] || z.bilder[0] || '');
-    const zaehler = z.bilder.length > 1
+    const video = istVideo(z);
+    const zaehler = z.bilder.length > 1 && !video
       ? `<span class="igv-zaehler">${stelle + 1}/${z.bilder.length}</span>` : '';
 
     if (story) {
@@ -234,8 +239,11 @@
         </div>
         <span class="igv-punkt">···</span>
       </div>
-      <div class="igv-bild">
-        <img src="${bild}" alt="" data-schau-bild />
+      <div class="igv-bild${video ? ' igv-hoch' : ''}">
+        ${video
+          ? `<video class="igv-foto" src="${bild}" controls playsinline loop preload="metadata"
+                    ${z.bilder[1] ? `poster="${schuetzen(z.bilder[1])}"` : ''}></video>`
+          : `<img src="${bild}" alt="" data-schau-bild />`}
         ${zaehler}
       </div>
       <div class="igv-leiste">
@@ -263,7 +271,7 @@
       <div data-schau-igv>${instaVorschau(z, stelle)}</div>
       <div class="vp-knoepfe plan-schau-knoepfe">
         ${postbar ? '<button type="button" class="vp-ja" data-schau-posten>Jetzt posten</button>' : ''}
-        ${postbar ? '<button type="button" class="vp-nein" data-schau-bearbeiten>Bearbeiten</button>' : ''}
+        ${postbar && !istVideo(z) ? '<button type="button" class="vp-nein" data-schau-bearbeiten>Bearbeiten</button>' : ''}
         <button type="button" class="vp-nein" data-schau-zu>Schließen</button>
       </div>
     </div>`;
@@ -281,7 +289,7 @@
     schleier.querySelector('[data-schau-zu]').addEventListener('click', zu);
 
     // Bei einer Galerie blaettert ein Klick aufs Bild zum naechsten.
-    if (z.bilder.length > 1) {
+    if (z.bilder.length > 1 && !istVideo(z)) {
       schleier.querySelector('[data-schau-igv]').addEventListener('click', e => {
         if (!e.target.closest('[data-schau-bild]')) return;
         stelle = (stelle + 1) % z.bilder.length;
@@ -296,7 +304,7 @@
       knopf.textContent = 'Geht raus …';
       const d = await senden('POST', { id: z.id, aktion: 'sofort' });
       zu();
-      if (d) erfolgZeigen(z.format === 'story' ? 'Story' : 'Beitrag', d.weg);
+      if (d && !d.gleich) erfolgZeigen(artVon(z), d.weg);
       laden();
     });
 
@@ -309,26 +317,29 @@
 
   function karte(z) {
     const story = z.format === 'story';
+    const video = istVideo(z);
+    const bilder = z.bilder.filter(p => !/\.mp4$/.test(p));
     const wann = new Date(z.zeitpunkt);
     const geplant = z.status === 'geplant';
 
     const stand = {
-      geplant:  ['wartet', 'gelb'],
+      geplant:  [wann <= new Date() ? 'geht in den nächsten Minuten raus' : 'wartet', 'gelb'],
       laeuft:   ['geht gerade raus …', 'gelb'],
       gepostet: ['gepostet', 'gruen'],
       fehler:   ['gescheitert', 'rot']
     }[z.status] || [z.status, ''];
 
     return `<article class="plan-karte" data-id="${z.id}">
-      <div class="plan-bilder" title="Vorschau ansehen">
-        ${z.bilder.slice(0, 3).map((p, i) =>
+      <div class="plan-bilder${video ? ' ew-hoch' : ''}" title="Vorschau ansehen">
+        ${bilder.slice(0, 3).map((p, i) =>
           `<img src="${schuetzen(p)}" alt="" loading="lazy" style="z-index:${3 - i}" />`).join('')}
-        ${z.bilder.length > 3 ? `<span class="plan-mehr">+${z.bilder.length - 3}</span>` : ''}
+        ${bilder.length > 3 ? `<span class="plan-mehr">+${bilder.length - 3}</span>` : ''}
+        ${video ? '<span class="ew-spielen" aria-hidden="true"></span>' : ''}
       </div>
       <div class="plan-mitte">
         <p class="plan-kopfzeile">
           <span class="mf-punkt ${stand[1]}"></span>
-          <b>${story ? 'Story' : 'Beitrag'}</b>
+          <b>${artVon(z)}</b>
           <span class="plan-stand">${schuetzen(stand[0])}</span>
           ${geplant
             ? `<label class="plan-wann-zeile" title="Geht raus am">
@@ -355,7 +366,7 @@
           ${geplant ? `<button type="button" class="plan-speichern" hidden>Änderung speichern</button>` : ''}
           ${geplant ? `<button type="button" class="plan-sofort">Jetzt posten</button>` : ''}
           ${z.status === 'fehler' ? `<button type="button" class="plan-nochmal">Noch einmal versuchen</button>` : ''}
-          ${geplant || z.status === 'fehler'
+          ${(geplant || z.status === 'fehler') && !video
             ? `<button type="button" class="plan-bearbeiten">Bearbeiten</button>` : ''}
           ${z.status !== 'laeuft' ? `<button type="button" class="plan-weg">Löschen</button>` : ''}
         </div>
@@ -445,7 +456,7 @@
         knopf.textContent = 'Geht raus …';
         const d = await senden('POST', { id, aktion: 'sofort' });
         if (!d) { knopf.disabled = false; knopf.textContent = 'Jetzt posten'; }
-        else erfolgZeigen(eintraege.get(id)?.format === 'story' ? 'Story' : 'Beitrag', d.weg);
+        else if (!d.gleich) erfolgZeigen(artVon(eintraege.get(id) || {}), d.weg);
         laden();
       });
 

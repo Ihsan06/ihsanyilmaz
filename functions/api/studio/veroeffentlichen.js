@@ -12,8 +12,11 @@
 // Bei mehreren Bildern wird daraus eine Galerie: je Bild ein Kindcontainer,
 // darueber ein Sammelcontainer. Stories nehmen genau ein Bild.
 //
-// Reels bleiben aussen vor – dafuer braucht es eine Videodatei, und Videos
-// entstehen bei uns nicht am Rechner, sondern am Telefon.
+// Videos (Reels) gehen nicht hier raus, sondern nur ueber den Zeitplan
+// (worker/planer): Instagram braucht dafuer bis zu einigen Minuten, so lange
+// soll kein Browserfenster offen bleiben muessen.
+
+import { istVideo } from '../../_lib/studiodatei.js';
 
 const KOPF = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -40,7 +43,7 @@ export async function onRequestPost({ env, request }) {
   const eigene = new URL(request.url).origin;
   const bilder = (Array.isArray(d.bilder) ? d.bilder : [])
     .map(String)
-    .filter(u => u.startsWith(eigene + '/bilder/'));
+    .filter(u => u.startsWith(eigene + '/bilder/') && !istVideo(u));
 
   if (!bilder.length) {
     return antwort({ ok: false, fehler: 'Keine gültigen Bilder übergeben.' }, 400);

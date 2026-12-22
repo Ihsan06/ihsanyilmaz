@@ -16,6 +16,8 @@
 // fremde Bildadressen und uebergrosse Eintraege. Was im Zustand steht, legt
 // der Baukasten selbst fest; der Server reicht ihn unveraendert zurueck.
 
+import { STUDIO_DATEI, videoFehler, nochGebraucht } from '../../_lib/studiodatei.js';
+
 const KOPF = {
   'Content-Type': 'application/json; charset=utf-8',
   'Cache-Control': 'no-store, private'
@@ -27,11 +29,9 @@ const MAX_ENTWUERFE = 200;   // mehr sind keine Entwuerfe mehr, sondern ein Arch
 const MAX_BILDER = 10;       // mehr nimmt Instagram in keinem Beitrag
 const MAX_ZUSTAND = 64000;   // Zeichen – ein voller Baukasten braucht wenige Kilobyte
 
-// Nur Bilder aus dem eigenen Speicher. Eine beliebige Adresse hier hiesse,
+// Nur Dateien aus dem eigenen Speicher. Eine beliebige Adresse hier hiesse,
 // dass spaeter ein fremdes Bild zugeschnitten und gepostet wird.
-const BILD_ERLAUBT = [
-  /^\/bilder\/[a-f0-9]{24}\.(jpg|png|webp)$/
-];
+const erlaubt = u => u.startsWith('/bilder/') && STUDIO_DATEI.test(u.slice(8));
 
 const antwort = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: KOPF });
 const jetzt = () => new Date().toISOString();
@@ -141,15 +141,11 @@ export async function onRequestDelete({ env, request }) {
 async function verwaisteBilderWeg(db, env, bilder) {
   for (const pfad of bilder || []) {
     const schluessel = String(pfad).replace(/^\/bilder\//, '');
-    if (!/^[a-f0-9]{24}\.(jpg|png|webp)$/.test(schluessel)) continue;
+    if (!STUDIO_DATEI.test(schluessel)) continue;
     try {
-      const muster = '%' + schluessel + '%';
-      const [imVorrat, imEntwurf, geplant] = await Promise.all([
-        db.prepare('SELECT 1 FROM studio_vorrat WHERE schluessel = ?').bind(schluessel).first(),
-        db.prepare('SELECT 1 FROM studio_entwuerfe WHERE bilder LIKE ?').bind(muster).first(),
-        db.prepare("SELECT 1 FROM studio_warteschlange WHERE bilder LIKE ? AND status IN ('geplant', 'laeuft', 'fehler')").bind(muster).first()
-      ]);
-      if (imVorrat || imEntwurf || geplant) continue;
+      const imVorrat = await db.prepare('SELECT 1 FROM studio_vorrat WHERE schluessel = ?')
+        .bind(schluessel).first();
+      if (imVorrat || await nochGebraucht(db, schluessel)) continue;
       if (env.BILDER) await env.BILDER.delete(schluessel);
       await db.prepare('DELETE FROM studio_bilder WHERE schluessel = ?').bind(schluessel).run();
     } catch (err) {
@@ -208,11 +204,14 @@ function pruefen(d) {
   if (!quelle) return { fehler: 'Unbekannte Quelle.' };
 
   const roh = Array.isArray(d.bilder) ? d.bilder.map(String) : [];
-  const bilder = roh.filter(u => BILD_ERLAUBT.some(m => m.test(u)));
+  const bilder = roh.filter(erlaubt);
   if (bilder.length !== roh.length) return { fehler: 'Ein Bild stammt nicht aus dem eigenen Bestand.' };
   if (bilder.length > MAX_BILDER) {
     return { fehler: `Höchstens ${MAX_BILDER} Bilder je Entwurf – ausgewählt sind ${bilder.length}.` };
   }
+
+  const falsch = videoFehler(bilder, format);
+  if (falsch) return { fehler: falsch };
 
   let zustand = '{}';
   if (d.zustand && typeof d.zustand === 'object') {

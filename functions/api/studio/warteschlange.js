@@ -15,6 +15,7 @@
 // sonst waechst der Speicher mit jedem Beitrag.
 
 import { beitragPosten } from './veroeffentlichen.js';
+import { STUDIO_DATEI, istVideo, videoFehler, nochGebraucht } from '../../_lib/studiodatei.js';
 
 const KOPF = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -70,6 +71,8 @@ async function einplanen(db, d, request) {
   if (!bilder.length) return antwort({ ok: false, fehler: 'Keine gültigen Bilder übergeben.' }, 400);
 
   const story = d.format === 'story';
+  const falsch = videoFehler(bilder, d.format);
+  if (falsch) return antwort({ ok: false, fehler: falsch }, 400);
   if (story && bilder.length > 1) {
     return antwort({ ok: false, fehler: 'Eine Story nimmt genau ein Bild.' }, 400);
   }
@@ -103,6 +106,16 @@ async function sofort(db, env, d, request) {
   if (!zeile) return antwort({ ok: false, fehler: 'Eintrag nicht gefunden.' }, 404);
   if (zeile.status !== 'geplant' && zeile.status !== 'fehler') {
     return antwort({ ok: false, fehler: 'Der Eintrag ist schon unterwegs oder gepostet.' }, 400);
+  }
+
+  // Ein Video verarbeitet Instagram bis zu einigen Minuten lang. Das wartet der
+  // Zeitplan ab, nicht das Browserfenster: der Eintrag wird sofort faellig.
+  if (istVideo(JSON.parse(zeile.bilder || '[]')[0])) {
+    await db.prepare(
+      `UPDATE studio_warteschlange SET status = 'geplant', fehler = NULL, zeitpunkt = ?
+        WHERE id = ? AND status = ?`
+    ).bind(new Date().toISOString(), zeile.id, zeile.status).run();
+    return antwort({ ok: true, gleich: true });
   }
 
   const claim = await db.prepare(
@@ -223,15 +236,16 @@ function bilderPruefen(roh, request) {
   return (Array.isArray(roh) ? roh : [])
     .map(String)
     .map(u => u.startsWith(eigene) ? u.slice(eigene.length) : u)
-    .filter(p => /^\/bilder\/[a-f0-9]{24}\.(jpg|png|webp)$/.test(p));
+    .filter(p => p.startsWith('/bilder/') && STUDIO_DATEI.test(p.slice(8)));
 }
 
 // Zwischenkopien wegwerfen: R2-Objekt und Speicherstand-Zeile.
 async function aufraeumen(db, env, pfade) {
   for (const pfad of pfade) {
     const schluessel = String(pfad).replace(/^\/bilder\//, '');
-    if (!/^[a-f0-9]{24}\.(jpg|png|webp)$/.test(schluessel)) continue;
+    if (!STUDIO_DATEI.test(schluessel)) continue;
     try {
+      if (await nochGebraucht(db, schluessel)) continue;
       if (env.BILDER) await env.BILDER.delete(schluessel);
       await db.prepare('DELETE FROM studio_bilder WHERE schluessel = ?').bind(schluessel).run();
     } catch (err) {

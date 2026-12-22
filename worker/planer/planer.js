@@ -17,6 +17,10 @@ const DOMAIN = 'https://ihsan-yilmaz.de';
 // beiden Dateien teilen sich diesen Ablauf, weil ein Worker keine
 // Pages-Function importieren kann.
 const ABSTAENDE = [250, 400, 650, 900, 1300, 1800, 2400, 3000, 3500];
+// Videos brauchen laenger als Bilder. Meta raet zu hoechstens fuenf Minuten
+// Nachfragen; wenige, groessere Abstaende halten die Zahl der Anfragen je Lauf
+// klein.
+const ABSTAENDE_VIDEO = [5, 10, 15, 20, 30, 40, 60, 60, 60].map(s => s * 1000);
 const JE_LAUF = 3;        // mehr als drei je Lauf waere kein Zeitplan, sondern ein Schwall
 
 export default {
@@ -111,13 +115,16 @@ async function beitragPosten(db, env, { bilder, text, story }) {
   if (!token) throw new Error('Kein Zugriffstoken hinterlegt.');
 
   const id = await kontoId(token);
-  const container = story
-    ? await anlegen(id, token, { image_url: bilder[0], media_type: 'STORIES' })
-    : (bilder.length === 1
-      ? await anlegen(id, token, { image_url: bilder[0], caption: text })
-      : await galerie(id, token, bilder, text));
+  const video = istVideo(bilder[0]);
+  const container = video
+    ? await reel(id, token, bilder, text)
+    : story
+      ? await anlegen(id, token, { image_url: bilder[0], media_type: 'STORIES' })
+      : (bilder.length === 1
+        ? await anlegen(id, token, { image_url: bilder[0], caption: text })
+        : await galerie(id, token, bilder, text));
 
-  await fertig(container, token);
+  await fertig(container, token, video ? ABSTAENDE_VIDEO : ABSTAENDE);
   const beitrag = await freigeben(id, container, token);
   if (!beitrag || !beitrag.id) throw new Error('Instagram hat keine Beitrags-ID zurückgegeben.');
 
@@ -150,18 +157,32 @@ async function galerie(id, token, bilder, text) {
   });
 }
 
-async function fertig(container, token) {
-  for (let i = 0; i <= ABSTAENDE.length; i++) {
+// Ein Video-Beitrag: [Video, Titelbild]. Er steht unter Reels und im Profil.
+// Klappt das Anlegen mit Titelbild nicht, geht er ohne raus – dann nimmt
+// Instagram das erste Bild des Videos.
+async function reel(id, token, [video, titelbild], text) {
+  const felder = { media_type: 'REELS', video_url: video, caption: text, share_to_feed: 'true' };
+  if (!titelbild) return anlegen(id, token, felder);
+  try {
+    return await anlegen(id, token, { ...felder, cover_url: titelbild });
+  } catch (err) {
+    console.error('Reel mit Titelbild:', err);
+    return anlegen(id, token, felder);
+  }
+}
+
+async function fertig(container, token, abstaende) {
+  for (let i = 0; i <= abstaende.length; i++) {
     const d = await fragen(
       `${BASIS}/${container}?fields=status_code,status&access_token=${enc(token)}`
     );
     if (d.status_code === 'FINISHED') return;
     if (d.status_code === 'ERROR' || d.status_code === 'EXPIRED') {
-      throw new Error(d.status || `Instagram konnte das Bild nicht verarbeiten (${d.status_code}).`);
+      throw new Error(d.status || `Instagram konnte die Datei nicht verarbeiten (${d.status_code}).`);
     }
-    if (i < ABSTAENDE.length) await new Promise(r => setTimeout(r, ABSTAENDE[i]));
+    if (i < abstaende.length) await new Promise(r => setTimeout(r, abstaende[i]));
   }
-  throw new Error('Instagram hat das Bild nicht rechtzeitig verarbeitet.');
+  throw new Error('Instagram hat die Datei nicht rechtzeitig verarbeitet.');
 }
 
 // "FINISHED" heisst bei Instagram nicht immer sofort veroeffentlichbar: am
@@ -218,12 +239,23 @@ async function tokenHolen(db, env) {
   return env.INSTAGRAM_TOKEN || null;
 }
 
-// Zwischenkopien wegwerfen: R2-Objekt und Speicherstand-Zeile.
+const istVideo = u => /\.mp4$/.test(String(u || ''));
+
+// Zwischenkopien wegwerfen: R2-Objekt und Speicherstand-Zeile. Was ein Entwurf
+// oder ein offener Eintrag noch braucht, bleibt (Videos teilen sich beide).
 async function aufraeumen(db, env, pfade) {
   for (const pfad of pfade) {
     const schluessel = String(pfad).replace(/^\/bilder\//, '');
-    if (!/^[a-f0-9]{24}\.(jpg|png|webp)$/.test(schluessel)) continue;
+    if (!/^[a-f0-9]{24}\.(jpg|png|webp|mp4)$/.test(schluessel)) continue;
     try {
+      const muster = '%' + schluessel + '%';
+      const gebraucht = await db.prepare(
+        `SELECT 1 FROM studio_entwuerfe WHERE bilder LIKE ?1
+         UNION ALL
+         SELECT 1 FROM studio_warteschlange
+          WHERE bilder LIKE ?1 AND status IN ('geplant', 'laeuft', 'fehler') LIMIT 1`
+      ).bind(muster).first();
+      if (gebraucht) continue;
       if (env.BILDER) await env.BILDER.delete(schluessel);
       await db.prepare('DELETE FROM studio_bilder WHERE schluessel = ?').bind(schluessel).run();
     } catch (err) {
