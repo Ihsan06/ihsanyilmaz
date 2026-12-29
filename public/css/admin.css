@@ -133,34 +133,53 @@ body.admin { background: var(--off, #F5F7F9); min-height: 100vh; }
 }
 .admin-rand-hinweis { color: rgba(255,255,255,.3); font-size: .72rem; line-height: 1.5; }
 
-/* Der Klapp-Knopf am Fuss der Leiste. Das Minus oben zieht ihn in die
-   Luecke der Leiste (gap: 26px) hinein: Zwischen Abmelden und ihm standen
-   sonst 38 px Leere – Platz, der oben in der Bereichsliste fehlte. */
-.admin-klapp {
-  display: flex; align-items: center; justify-content: center;
-  margin: -16px 14px 0; padding: 8px 0;
-  border: 0; border-radius: 9px; background: none; cursor: pointer;
-  color: rgba(255,255,255,.5); font: inherit;
-  transition: var(--transition, .2s ease);
-}
-.admin-klapp:hover { color: #fff; background: rgba(255,255,255,.07); }
-.admin-klapp svg { width: 16px; height: 16px; flex: none; transition: transform .18s ease; }
+/* ─── Leiste und Unterpunkte zuklappen ───
+   Nur in der senkrechten Leiste, am Telefon steht sie quer. Gegenstueck fuer
+   die uebrigen Bereiche: src/app/globals.css, „Zuklappen“. Beide sollen gleich
+   aussehen und sich gleich verhalten. */
+.admin-klapp, .admin-pfeil, .admin-unter-titel { display: none; }
+@media (min-width: 941px) {
+  .admin-oben { display: flex; align-items: center; flex: none; }
+  .admin-klapp, .admin-pfeil {
+    display: inline-flex; align-items: center; justify-content: center; flex: none;
+    border: 0; background: none; padding: 0; cursor: pointer;
+    color: rgba(255,255,255,.72);
+    transition: var(--transition, .2s ease);
+  }
+  .admin-klapp:hover, .admin-pfeil:hover { color: #fff; background: rgba(255,255,255,.07); }
+  .admin-klapp { width: 34px; height: 34px; margin: 0 14px 0 auto; border-radius: 9px; }
+  .admin-klapp svg { width: 18px; height: 18px; }
+  .admin-klapp .pfeil-auf, html.leiste-zu .admin-klapp .pfeil-zu { display: none; }
+  html.leiste-zu .admin-klapp .pfeil-auf { display: inline; }
 
-/* ─── Eingeklappte Leiste ───
-   Nur noch die Zeichen, 68 px breit. Die Titel stehen als title an den
-   Punkten, Abmelden und Hinweis brauchen die offene Leiste – wer sie
-   sucht, klappt auf. */
-html.leiste-zu .admin-kopf { width: 68px; }
-html.leiste-zu .admin-marke { padding: 0 14px; }
-html.leiste-zu .admin-marke { justify-content: center; }
-html.leiste-zu .admin-marke .logo-mark { width: 32px; height: 32px; }
-html.leiste-zu .admin-marke-wort,
-html.leiste-zu .admin-nav a span,
-html.leiste-zu .admin-rand { display: none; }
-html.leiste-zu .admin-nav { padding: 0 10px; }
-html.leiste-zu .admin-nav a { justify-content: center; padding: 11px 0; }
-html.leiste-zu .admin-klapp { margin-top: auto; }
-html.leiste-zu .admin-klapp svg { transform: rotate(180deg); }
+  .admin-gruppe { position: relative; flex: none; }
+  .admin-pfeil { position: absolute; top: 8px; right: 6px; width: 28px; height: 28px; border-radius: 7px; }
+  .admin-pfeil svg { width: 16px; height: 16px; transition: transform .18s ease; }
+  .admin-gruppe.zu .admin-pfeil svg { transform: rotate(-90deg); }
+  .admin-nav a.active + .admin-pfeil { color: #fff; }
+  .admin-nav a.active + .admin-pfeil:hover { background: rgba(255,255,255,.16); }
+
+  /* Ganze Leiste zu: 68 px, nur die Zeichen. Die Titel stehen als title an
+     den Punkten. */
+  html.leiste-zu .admin-kopf { width: 68px; gap: 14px; }
+  html.leiste-zu .admin-oben { flex-direction: column; gap: 12px; }
+  html.leiste-zu .admin-marke { padding: 0; }
+  html.leiste-zu .admin-klapp { margin: 0; }
+  html.leiste-zu .admin-marke-wort,
+  html.leiste-zu .admin-nav a span,
+  html.leiste-zu .admin-abmelden span,
+  html.leiste-zu .admin-pfeil { display: none; }
+  /* Ohne den weichen Rand: die Maske schnitte die Kaertchen neben der Leiste mit weg. */
+  html.leiste-zu .admin-nav { padding: 0; scrollbar-width: none; -webkit-mask-image: none; mask-image: none; }
+  html.leiste-zu .admin-gruppe { padding: 0 10px; }
+  html.leiste-zu .admin-gruppe > a { justify-content: center; padding: 11px 0; }
+  html.leiste-zu .admin-rand { padding: 18px 0 0; }
+  html.leiste-zu .admin-inhalt,
+  html.leiste-zu .admin-fuss { margin-left: 68px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-kopf, .admin-inhalt, .admin-fuss, .admin-unter, .admin-unter > div, .admin-pfeil svg { transition: none !important; }
+}
 /* Abmelden ist ein <button> in einem POST-Formular (GET waere per fremdem
    <img> ausloesbar) – deshalb hier die Button-Vorgaben des Browsers abraeumen. */
 .admin-abmelden {
@@ -188,7 +207,7 @@ html.leiste-zu .admin-klapp svg { transform: rotate(180deg); }
   }
   .admin-marke { padding: 0; }
   .admin-rand { margin: 0 0 0 auto; padding: 0; border: 0; order: 2; flex-direction: row; align-items: center; gap: 16px; }
-  .admin-rand-hinweis, .admin-klapp { display: none; }
+  .admin-rand-hinweis { display: none; }
   /* Umbrechen statt seitwaerts scrollen: bei fuenf Punkten lag der letzte
      ausserhalb des Bildschirms, und ein Menue, das man wegwischen muss,
      findet niemand. Zwei Zeilen sind haesslicher und funktionieren. */
@@ -198,29 +217,6 @@ html.leiste-zu .admin-klapp svg { transform: rotate(180deg); }
   }
   .admin-nav a { white-space: nowrap; padding: 8px 11px; font-size: .85rem; }
   .admin-nav a svg { width: 17px; height: 17px; }
-
-  /* Eingeklappt gibt es hier nicht: die Leiste steht quer, da ist nichts zum
-     Einklappen. Die Regeln dafuer haben aber "html.leiste-zu" davor und damit
-     mehr Gewicht als die Regeln hier – ohne diesen Block blieb die Leiste
-     68 px schmal, sobald man sie am Rechner einmal eingeklappt hatte, und die
-     Punkte waren nicht mehr zu erreichen. */
-  html.leiste-zu .admin-kopf {
-    position: static; width: auto; overflow: visible;
-    flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px 18px;
-    padding: 12px 16px;
-  }
-  html.leiste-zu .admin-marke { padding: 0; }
-  html.leiste-zu .admin-marke .logo-mark { width: 96px; }
-  html.leiste-zu .admin-marke span,
-  html.leiste-zu .admin-nav a span { display: inline; }
-  html.leiste-zu .admin-rand {
-    display: flex; margin: 0 0 0 auto; padding: 0; border: 0; order: 2;
-    flex-direction: row; align-items: center; gap: 16px;
-  }
-  html.leiste-zu .admin-nav { padding: 0; }
-  html.leiste-zu .admin-nav a { justify-content: flex-start; padding: 8px 11px; }
-  html.leiste-zu .admin-inhalt,
-  html.leiste-zu .admin-fuss { margin-left: 0; }
 }
 
 /* Unter 700 px passen fuenf Punkte nicht mehr in eine Zeile. Sie bleiben in
@@ -247,19 +243,12 @@ html.leiste-zu .admin-klapp svg { transform: rotate(180deg); }
     -webkit-mask-image: none; mask-image: none;
   }
   .admin-nav::-webkit-scrollbar { display: none; }
-
-  html.leiste-zu .admin-nav {
-    flex-wrap: nowrap; padding: 0 24px 0 0;
-    overflow-x: auto; scrollbar-width: none;
-  }
-  html.leiste-zu .admin-klapp { display: none; }
 }
 
 /* Mehr Luft nach oben, weniger zur Leiste: der Inhalt klebte in der linken
    oberen Ecke seiner Flaeche. Oben traegt der Abstand, seitlich reichen
    28 px – die dunkle Leiste ist Kante genug. */
 .admin-inhalt { margin-left: 236px; padding: 64px 0 72px; transition: margin-left .18s ease; }
-html.leiste-zu .admin-inhalt { margin-left: 68px; }
 
 /* Fusszeile im Stil des Dashboards: eine leise Zeile unter dem Inhalt statt
    der dunklen Leiste der Website – dunkel saehe neben der Seitenleiste nach
@@ -270,7 +259,6 @@ html.leiste-zu .admin-inhalt { margin-left: 68px; }
   border-top: 1px solid var(--border);
   transition: margin-left .18s ease;
 }
-html.leiste-zu .admin-fuss { margin-left: 68px; }
 .admin-fuss .container {
   max-width: none;
   padding-left: 20px;
@@ -3061,15 +3049,44 @@ html.vp-offen { overflow: hidden; }
 .plan-warnung { color: var(--gold, #12557F); font-weight: 700; }
 
 /* ─── Unterpunkte in der Leiste ───────────────────────────────────────
-   Am Rechner immer ausgeklappt, damit jede Unterseite einen Klick entfernt
-   ist. Quer am Telefon nur beim offenen Bereich – siehe unten. */
+   Am Rechner je Bereich auf- und zuklappbar. Quer am Telefon nur beim
+   offenen Bereich – siehe unten. */
 /* Senkrechte Linie wie in der React-Leiste: sie bindet die Unterpunkte an
    ihren Bereich, statt sie als eigene Liste erscheinen zu lassen. Beide
-   Leisten sahen hier verschieden aus, je nachdem auf welcher Seite man war. */
-.admin-unter {
-  display: flex; flex-direction: column; gap: 1px;
-  margin: 2px 0 6px 30px; padding-left: 14px;
-  border-left: 1px solid rgba(255,255,255,.14);
+   Leisten sahen hier verschieden aus, je nachdem auf welcher Seite man war.
+   Die Hoehe laeuft ueber die Rasterzeile (1fr → 0fr) – so muss niemand
+   wissen, wie hoch die Liste ist. visibility nimmt sie zugeklappt auch aus
+   der Tab-Folge. */
+@media (min-width: 941px) {
+  .admin-unter {
+    display: grid; grid-template-rows: 1fr; margin-left: 30px;
+    transition: grid-template-rows .18s ease, visibility .18s;
+  }
+  .admin-unter > div {
+    min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 1px;
+    margin: 2px 0 6px; padding-left: 14px;
+    border-left: 1px solid rgba(255,255,255,.14);
+    transition: margin .18s ease;
+  }
+  .admin-gruppe.zu .admin-unter { grid-template-rows: 0fr; visibility: hidden; }
+  .admin-gruppe.zu .admin-unter > div { margin-top: 0; margin-bottom: 0; }
+
+  /* Ist die ganze Leiste zu, liegen sie als Kaertchen neben ihrem Zeichen,
+     mit dem Bereich als Ueberschrift. fixed ohne top: das Kaertchen bleibt
+     auf der Hoehe seines Bereichs und wird von der Leiste nicht
+     abgeschnitten. */
+  html.leiste-zu .admin-unter, html.leiste-zu .admin-gruppe.zu .admin-unter {
+    display: none; position: fixed; left: 68px; margin: -40px 0 0; z-index: 61; visibility: visible;
+    min-width: 190px; padding: 8px; border-radius: 0 11px 11px 0;
+    background: var(--carbon, #071A2B); box-shadow: 10px 12px 28px rgba(7,26,43,.28);
+  }
+  html.leiste-zu .admin-gruppe:hover .admin-unter,
+  html.leiste-zu .admin-gruppe:focus-within .admin-unter { display: block; }
+  html.leiste-zu .admin-unter > div,
+  html.leiste-zu .admin-gruppe.zu .admin-unter > div { margin: 0; padding: 0; border: 0; }
+  html.leiste-zu .admin-unter-titel {
+    display: block; margin: 0; padding: 4px 13px 6px; font-size: .84rem; font-weight: 600; color: #fff;
+  }
 }
 .admin-unter a {
   color: rgba(255,255,255,.55); text-decoration: none;
@@ -3078,19 +3095,15 @@ html.vp-offen { overflow: hidden; }
 }
 .admin-unter a:hover { color: #fff; background: rgba(255,255,255,.07); }
 .admin-unter a.hier { color: #fff; font-weight: 600; background: rgba(255,255,255,.09); }
-/* Eingeklappt und quer gibt es keine Unterpunkte – dort ist kein Platz,
-   und der Bereich selbst führt ohnehin zur ersten Unterseite. */
-html.leiste-zu .admin-unter { display: none; }
 /* Quer laufen die Unterpunkte in derselben Zeile mit, direkt hinter ihrem
    Bereich: ausgeblendet waeren sie am Telefon gar nicht erreichbar. Kleiner
    und ohne Zeichen, damit man sieht, dass sie zum Punkt davor gehoeren. */
 @media (max-width: 940px) {
+  /* Die Huellen gibt es nur fuers Klappen in der senkrechten Leiste. */
+  .admin-oben, .admin-gruppe, .admin-unter > div { display: contents; }
   .admin-unter {
-    flex-direction: row; align-items: center; gap: 4px;
-    margin: 0; padding: 0 0 0 4px; flex: none;
-    /* Quer traegt ::before den Strich – der senkrechte Rand von oben waere
-       hier ein zweiter. */
-    border-left: 0;
+    display: flex; align-items: center; gap: 4px;
+    padding: 0 0 0 4px; flex: none;
   }
   .admin-unter::before {
     content: ''; width: 1px; height: 18px; flex: none;

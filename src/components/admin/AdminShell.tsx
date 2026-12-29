@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 // Hinweis: lucide-react hat in dieser Version keine Marken-Icons (kein "Instagram") — daher Camera.
-import { LayoutDashboard, Inbox, Camera, Euro, FolderOpen, LogOut, Lock, ChartNoAxesColumn, Images, Radar, Palette } from "lucide-react";
+import { LayoutDashboard, Inbox, Camera, Euro, FolderOpen, LogOut, Lock, ChartNoAxesColumn, Images, Radar, Palette, ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Bildmarke } from "../Logo";
 
 type Seite = {
@@ -50,6 +50,29 @@ const SEITEN: Seite[] = [
   { pfad: "/admin/dokumente", titel: "Dokumente", icon: FolderOpen },
   { pfad: "/admin/anfragen", titel: "Anfragen", icon: Inbox },
 ];
+
+// Zugeklappt wird im Browser gemerkt – unter denselben Namen wie in der Leiste
+// der Studio-Seiten (public/admin/gemeinsam.js), damit das Menü beim Wechsel
+// zwischen den Seiten so bleibt, wie man es verlassen hat.
+const LEISTE = "adm-leiste";    // "zu" | "auf"
+const GRUPPEN = "adm-gruppen";  // Pfade der zugeklappten Bereiche als JSON-Liste
+
+function gemerkt(name: string) {
+  if (typeof window === "undefined") return null; // beim Bauen gibt es keinen Browser
+  try { return localStorage.getItem(name); } catch { return null; }
+}
+function leisteLesen() {
+  return gemerkt(LEISTE) === "zu";
+}
+function gruppenLesen(): string[] {
+  try {
+    const g = JSON.parse(gemerkt(GRUPPEN) || "[]");
+    return Array.isArray(g) ? g.filter(p => typeof p === "string") : [];
+  } catch { return []; }
+}
+function merken(name: string, wert: string) {
+  try { localStorage.setItem(name, wert); } catch { /* egal */ }
+}
 
 // Kleines "i" mit Erklaerung beim Drueberfahren – oder beim Antippen am
 // Telefon (tabIndex macht es fokussierbar, focus-within haelt es offen).
@@ -170,6 +193,20 @@ export default function AdminShell({
 }) {
   const [status, setStatus] = useState<"pruefe" | "aus" | "an">("pruefe");
   const [pfad, setPfad] = useState("");
+  // Gezeichnet wird die Leiste erst nach der Anmeldeprüfung, also nie auf dem
+  // Server – deshalb darf der Anfangswert direkt aus dem Browser kommen.
+  const [leisteZu, setLeisteZu] = useState(leisteLesen);
+  const [gruppenZu, setGruppenZu] = useState<string[]>(gruppenLesen);
+
+  const leisteKlappen = () => {
+    setLeisteZu(!leisteZu);
+    merken(LEISTE, leisteZu ? "auf" : "zu");
+  };
+  const gruppeKlappen = (p: string) => {
+    const neu = gruppenZu.includes(p) ? gruppenZu.filter(g => g !== p) : [...gruppenZu, p];
+    setGruppenZu(neu);
+    merken(GRUPPEN, JSON.stringify(neu));
+  };
 
   useEffect(() => {
     setPfad(window.location.pathname.replace(/\/$/, "") || "/admin");
@@ -203,12 +240,12 @@ export default function AdminShell({
   const jahr = new Date().getFullYear();
 
   return (
-    <div className="admin-theme min-h-screen flex flex-col">
+    <div className={`admin-theme min-h-screen flex flex-col ${leisteZu ? "leiste-zu" : ""}`}>
       <aside className="admin-leiste">
-        <div className="flex items-center">
-        <a href="/admin" className="flex items-center gap-2.5 px-6 py-5 no-underline" style={{ color: "#fff" }}>
+        <div className="leiste-kopf flex items-center">
+        <a href="/admin" className="leiste-marke flex items-center gap-2.5 px-6 py-5 no-underline" style={{ color: "#fff" }}>
           <Bildmarke size={30} className="shrink-0" />
-          <span className="flex flex-col leading-none">
+          <span className="leiste-wort flex flex-col leading-none">
             <span className="font-display text-xl font-bold tracking-tight">AIY</span>
             <span className="text-[0.62rem] font-semibold uppercase tracking-[0.1em] mt-1"
               style={{ color: "rgba(255,255,255,0.6)" }}>
@@ -223,27 +260,54 @@ export default function AdminShell({
         >
           <LogOut size={16} /> Abmelden
         </button>
+        <button
+          type="button"
+          onClick={leisteKlappen}
+          className="leiste-klapp"
+          aria-expanded={!leisteZu}
+          aria-label={leisteZu ? "Menü ausklappen" : "Menü einklappen"}
+          title={leisteZu ? "Menü ausklappen" : "Menü einklappen"}
+        >
+          {leisteZu ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+        </button>
         </div>
 
         <nav className="flex lg:flex-col gap-1 px-3 pb-4 overflow-x-auto lg:overflow-x-visible"
           aria-label="Bereiche">
           {SEITEN.map(s => {
             const aktiv = istAktiv(s);
+            const zu = gruppenZu.includes(s.pfad);
+            const id = "unter" + s.pfad.replaceAll("/", "-");
             return (
-              <div key={s.pfad} className="lg:contents">
+              <div key={s.pfad} className={`leiste-gruppe ${zu ? "zu" : ""}`}>
                 <a
                   href={s.pfad}
                   aria-current={aktiv ? "page" : undefined}
-                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-[9px] text-sm font-medium whitespace-nowrap no-underline transition-colors ${aktiv ? "aktiv" : ""}`}
+                  title={leisteZu && !s.unter ? s.titel : undefined}
+                  className={`leiste-punkt flex items-center gap-3 px-3.5 py-2.5 rounded-[9px] text-sm font-medium whitespace-nowrap no-underline transition-colors ${aktiv ? "aktiv" : ""}`}
                 >
                   <s.icon size={18} className="shrink-0" />
-                  <span>{s.titel}</span>
+                  <span className="leiste-wort">{s.titel}</span>
                 </a>
 
-                {/* Unterpunkte sind immer ausgeklappt */}
                 {s.unter && (
-                  <div className="hidden lg:flex flex-col gap-0.5 mt-0.5 mb-1 ml-[30px] pl-3.5"
-                    style={{ borderLeft: "1px solid rgba(255,255,255,0.14)" }}>
+                  <button
+                    type="button"
+                    onClick={() => gruppeKlappen(s.pfad)}
+                    className="leiste-pfeil"
+                    aria-expanded={!zu}
+                    aria-controls={id}
+                    aria-label={`Unterseiten von ${s.titel} ${zu ? "ausklappen" : "einklappen"}`}
+                  >
+                    <ChevronDown size={16} />
+                  </button>
+                )}
+
+                {/* Eingeklappt erscheinen die Unterpunkte neben dem Zeichen,
+                    mit dem Bereich als Überschrift. */}
+                {s.unter && (
+                  <div className="leiste-unter" id={id}><div>
+                    <p className="leiste-unter-titel">{s.titel}</p>
                     {s.unter.map(u => (
                       <a
                         key={u.pfad}
@@ -254,7 +318,7 @@ export default function AdminShell({
                         {u.titel}
                       </a>
                     ))}
-                  </div>
+                  </div></div>
                 )}
               </div>
             );
@@ -285,9 +349,11 @@ export default function AdminShell({
           style={{ borderTop: "1px solid rgba(255,255,255,0.09)" }}>
           <button
             onClick={abmelden}
-            className="flex items-center justify-center gap-3 px-3.5 py-2.5 rounded-[9px] text-sm font-medium"
+            aria-label="Abmelden"
+            title={leisteZu ? "Abmelden" : undefined}
+            className="flex items-center justify-center gap-3 px-3.5 py-2.5 rounded-[9px] text-sm font-medium whitespace-nowrap"
           >
-            <LogOut size={18} className="shrink-0" /> Abmelden
+            <LogOut size={18} className="shrink-0" /> <span className="leiste-wort">Abmelden</span>
           </button>
         </div>
       </aside>

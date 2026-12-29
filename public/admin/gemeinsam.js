@@ -78,33 +78,52 @@ window.admin = (function () {
       .replace(/\.html$/, '')
       .replace(/\/+$/, '')) || '/admin';
 
+    const zugeklappt = gruppenLesen();
+
     ziel.innerHTML = `
-      <a class="admin-marke" href="/admin">
-        <svg class="logo-mark" viewBox="0 0 100 100" width="30" height="30" aria-hidden="true">
-          <path d="${BILDMARKE}" fill="#fff"/>
-        </svg>
-        <span class="admin-marke-wort">
-          <b>AIY</b>
-          <i>Verwaltung</i>
-        </span>
-      </a>
+      <div class="admin-oben">
+        <a class="admin-marke" href="/admin">
+          <svg class="logo-mark" viewBox="0 0 100 100" width="30" height="30" aria-hidden="true">
+            <path d="${BILDMARKE}" fill="#fff"/>
+          </svg>
+          <span class="admin-marke-wort">
+            <b>AIY</b>
+            <i>Verwaltung</i>
+          </span>
+        </a>
+        <button type="button" class="admin-klapp">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/>
+            <path class="pfeil-zu" d="m16 15-3-3 3-3"/><path class="pfeil-auf" d="m14 9 3 3-3 3"/>
+          </svg>
+        </button>
+      </div>
       <nav class="admin-nav" aria-label="Bereiche">
         ${SEITEN.map(s => {
           // Ein Bereich ist aktiv, wenn man auf ihm oder auf einer seiner
-          // Unterseiten steht. Die Unterpunkte sind immer ausgeklappt.
+          // Unterseiten steht – auch zugeklappt bleibt er dadurch markiert.
           const unter = s.unter || [];
           const drin = s.pfad === hier || unter.some(u => u.pfad === hier);
-          return `<a href="${s.pfad}" title="${s.titel}"${drin ? ' class="active" aria-current="page"' : ''}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">${s.symbol}</svg>
-            <span>${s.titel}</span>
-          </a>${unter.length ? `<span class="admin-unter${drin ? ' offen' : ''}">
-            ${unter.map(u => `<a href="${u.pfad}"${u.pfad === hier ? ' class="hier"' : ''}>${u.titel}</a>`).join('')}
-          </span>` : ''}`;
+          const zu = zugeklappt.includes(s.pfad);
+          const id = 'unter' + s.pfad.replaceAll('/', '-');
+          return `<div class="admin-gruppe${zu ? ' zu' : ''}" data-pfad="${s.pfad}">
+            <a href="${s.pfad}"${unter.length ? '' : ` title="${s.titel}"`}${drin ? ' class="active" aria-current="page"' : ''}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">${s.symbol}</svg>
+              <span>${s.titel}</span>
+            </a>${unter.length ? `
+            <button type="button" class="admin-pfeil" aria-controls="${id}" data-titel="${s.titel}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="admin-unter${drin ? ' offen' : ''}" id="${id}"><div>
+              <p class="admin-unter-titel">${s.titel}</p>
+              ${unter.map(u => `<a href="${u.pfad}"${u.pfad === hier ? ' class="hier"' : ''}>${u.titel}</a>`).join('')}
+            </div></div>` : ''}
+          </div>`;
         }).join('')}
       </nav>
       <div class="admin-rand">
         <form method="POST" action="/admin/abmelden">
-          <button type="submit" class="admin-abmelden">
+          <button type="submit" class="admin-abmelden" title="Abmelden" aria-label="Abmelden">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" stroke-linecap="round" stroke-linejoin="round"/>
               <polyline points="16 17 21 12 16 7" stroke-linecap="round" stroke-linejoin="round"/>
@@ -113,16 +132,10 @@ window.admin = (function () {
             <span>Abmelden</span>
           </button>
         </form>
-      </div>
-      <!-- Nur der Pfeil, kein Wort: was er tut, zeigt die Leiste selbst im
-           naechsten Moment. -->
-      <button type="button" class="admin-klapp" aria-label="Leiste einklappen" title="Leiste einklappen">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <polyline points="14 6 8 12 14 18" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </button>`;
+      </div>`;
 
     klappen(ziel.querySelector('.admin-klapp'));
+    gruppenKlappen(ziel.querySelector('.admin-nav'));
     wischen(ziel.querySelector('.admin-nav'));
   }
 
@@ -146,6 +159,8 @@ window.admin = (function () {
     };
     nav.addEventListener('scroll', pruefen, { passive: true });
     window.addEventListener('resize', pruefen);
+    // Auf- und Zuklappen der Unterpunkte aendert die Hoehe der Liste.
+    nav.addEventListener('transitionend', pruefen);
 
     const hier = nav.querySelector('a.active');
     if (hier && nav.scrollWidth > nav.clientWidth) {
@@ -174,8 +189,9 @@ window.admin = (function () {
       // Am <html>, nicht am <body>: dieselbe Stelle, an der das
       // Kopf-Skript der Seiten die Klasse vor dem ersten Zeichnen setzt.
       document.documentElement.classList.toggle('leiste-zu', zu);
-      knopf.setAttribute('aria-label', zu ? 'Leiste ausklappen' : 'Leiste einklappen');
-      knopf.title = zu ? 'Leiste ausklappen' : 'Leiste einklappen';
+      knopf.setAttribute('aria-expanded', String(!zu));
+      knopf.setAttribute('aria-label', zu ? 'Menü ausklappen' : 'Menü einklappen');
+      knopf.title = zu ? 'Menü ausklappen' : 'Menü einklappen';
     };
     let zu = false;
     try { zu = localStorage.getItem('adm-leiste') === 'zu'; } catch { /* egal */ }
@@ -184,6 +200,41 @@ window.admin = (function () {
       zu = !zu;
       setzen(zu);
       try { localStorage.setItem('adm-leiste', zu ? 'zu' : 'auf'); } catch { /* egal */ }
+    });
+  }
+
+  // ─── Unterpunkte zuklappen ───
+  //
+  // Gemerkt werden die Pfade der zugeklappten Bereiche – unter demselben Namen
+  // wie in der React-Leiste (AdminShell.tsx), damit das Menue beim Wechsel
+  // zwischen den Seiten so bleibt, wie man es verlassen hat.
+  function gruppenLesen() {
+    try {
+      const g = JSON.parse(localStorage.getItem('adm-gruppen') || '[]');
+      return Array.isArray(g) ? g.filter(p => typeof p === 'string') : [];
+    } catch { return []; }
+  }
+
+  function gruppenKlappen(nav) {
+    if (!nav) return;
+    const beschriften = knopf => {
+      const zu = knopf.parentElement.classList.contains('zu');
+      knopf.setAttribute('aria-expanded', String(!zu));
+      knopf.setAttribute('aria-label',
+        `Unterseiten von ${knopf.dataset.titel} ${zu ? 'ausklappen' : 'einklappen'}`);
+    };
+    nav.querySelectorAll('.admin-pfeil').forEach(knopf => {
+      beschriften(knopf);
+      knopf.addEventListener('click', () => {
+        const gruppe = knopf.parentElement;
+        const zu = gruppe.classList.toggle('zu');
+        beschriften(knopf);
+        const andere = gruppenLesen().filter(p => p !== gruppe.dataset.pfad);
+        try {
+          localStorage.setItem('adm-gruppen',
+            JSON.stringify(zu ? [...andere, gruppe.dataset.pfad] : andere));
+        } catch { /* egal */ }
+      });
     });
   }
 

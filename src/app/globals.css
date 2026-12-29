@@ -393,11 +393,14 @@ html, body {
 .admin-leiste a:hover, .admin-leiste button:hover { color:#fff; background: rgba(255,255,255,0.07); }
 .admin-leiste a.aktiv { color:#fff; background: var(--accent); }
 .admin-leiste a.unter-aktiv { color:#fff; }
+/* Klappen gibt es nur in der senkrechten Leiste – am Handy steht sie quer. */
+.leiste-klapp, .leiste-pfeil, .leiste-unter { display:none; }
 
 @media (min-width: 1024px) {
   .admin-leiste {
     position: fixed; top:0; left:0; bottom:0; width:240px; z-index:60;
     overflow:hidden; display:flex; flex-direction:column;
+    transition:width .18s ease;
   }
   /* Die Bereichsliste scrollt in sich, Abmelden bleibt unten stehen –
      wie in der Leiste der Studio-Seiten (admin.css, .admin-nav). */
@@ -408,7 +411,66 @@ html, body {
   }
   .admin-leiste nav::-webkit-scrollbar { width:6px; }
   .admin-leiste nav::-webkit-scrollbar-thumb { background:rgba(255,255,255,.22); border-radius:999px; }
-  .admin-inhalt { margin-left:240px; }
+  .admin-inhalt { margin-left:240px; transition:margin-left .18s ease; }
+
+  /* ─── Zuklappen ───
+     Gegenstück für die Studio-Seiten: admin.css, „Leiste und Unterpunkte
+     zuklappen“. Beide sollen gleich aussehen und sich gleich verhalten. */
+  .leiste-klapp {
+    display:inline-flex; align-items:center; justify-content:center; flex:none;
+    width:34px; height:34px; margin:0 12px 0 auto; border-radius:9px; cursor:pointer;
+  }
+  .leiste-gruppe { position:relative; flex:none; }
+  .leiste-pfeil {
+    display:inline-flex; align-items:center; justify-content:center;
+    position:absolute; top:6px; right:6px; width:28px; height:28px; border-radius:7px; cursor:pointer;
+  }
+  .leiste-pfeil svg { transition:transform .18s ease; }
+  .leiste-gruppe.zu .leiste-pfeil svg { transform:rotate(-90deg); }
+  .leiste-punkt.aktiv + .leiste-pfeil { color:#fff; }
+  .leiste-punkt.aktiv + .leiste-pfeil:hover { background:rgba(255,255,255,.16); }
+
+  /* Die Höhe läuft über die Rasterzeile (1fr → 0fr) – so muss niemand wissen,
+     wie hoch die Liste ist. visibility nimmt sie zu auch aus der Tab-Folge. */
+  .leiste-unter {
+    display:grid; grid-template-rows:1fr; margin-left:30px;
+    transition:grid-template-rows .18s ease, visibility .18s;
+  }
+  .leiste-unter > div {
+    min-height:0; overflow:hidden; display:flex; flex-direction:column; gap:2px;
+    margin:2px 0 4px; padding-left:14px; border-left:1px solid rgba(255,255,255,.14);
+    transition:margin .18s ease;
+  }
+  .leiste-unter a { white-space:nowrap; }
+  .leiste-unter-titel { display:none; }
+  .leiste-gruppe.zu .leiste-unter { grid-template-rows:0fr; visibility:hidden; }
+  .leiste-gruppe.zu .leiste-unter > div { margin-top:0; margin-bottom:0; }
+
+  /* Ganze Leiste zu: 68 px, nur die Zeichen. */
+  .leiste-zu .admin-leiste { width:68px; }
+  .leiste-zu .admin-inhalt { margin-left:68px; }
+  .leiste-zu .leiste-kopf { flex-direction:column; padding-bottom:10px; }
+  .leiste-zu .leiste-marke { padding:20px 0 12px; }
+  .leiste-zu .leiste-klapp { margin:0; }
+  .leiste-zu .leiste-wort, .leiste-zu .leiste-pfeil { display:none; }
+  .leiste-zu .admin-leiste nav { padding-left:0; padding-right:0; scrollbar-width:none; }
+  .leiste-zu .leiste-gruppe { padding:0 10px; }
+  .leiste-zu .leiste-punkt { justify-content:center; padding:11px 0; }
+
+  /* Die Unterpunkte liegen dann als Kärtchen neben ihrem Zeichen. fixed ohne
+     top: es bleibt auf der Höhe seines Bereichs stehen und wird von der
+     Leiste nicht abgeschnitten. */
+  .leiste-zu .leiste-unter, .leiste-zu .leiste-gruppe.zu .leiste-unter {
+    display:none; position:fixed; left:68px; margin:-42px 0 0; z-index:61; visibility:visible;
+    min-width:190px; padding:8px; border-radius:0 11px 11px 0;
+    background:var(--tief); box-shadow:10px 12px 28px rgba(7,26,43,.28);
+  }
+  .leiste-zu .leiste-gruppe:hover .leiste-unter, .leiste-zu .leiste-gruppe:focus-within .leiste-unter { display:block; }
+  .leiste-zu .leiste-unter > div, .leiste-zu .leiste-gruppe.zu .leiste-unter > div { margin:0; padding:0; border:0; }
+  .leiste-zu .leiste-unter-titel { display:block; padding:4px 10px 6px; font-size:.83rem; font-weight:600; color:#fff; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-leiste, .admin-inhalt, .leiste-unter, .leiste-unter > div, .leiste-pfeil svg { transition:none !important; }
 }
 
 /* ============================================================
