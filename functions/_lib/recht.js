@@ -47,6 +47,7 @@ export const RECHT = {
       { id: "d00015", art: "text", x: "Diese Website verwendet Schriftarten, die lokal auf dem Server gehostet und direkt von dieser Website ausgeliefert werden. Es findet dabei kein Verbindungsaufbau zu Servern Dritter (z. B. Google Fonts) und keine Übermittlung Ihrer IP-Adresse an Dritte statt." },
       { id: "d00016", art: "titel", g: "klein", x: "8. Cookies und Tracking" },
       { id: "d00017", art: "text", x: "Diese Website verwendet keine Cookies zu Analyse- oder Marketingzwecken und setzt keine Tracking- oder Webanalyse-Dienste ein. Es werden keine Nutzungsprofile erstellt." },
+      { id: "d00030", art: "text", x: "Zwei Einstellungen merkt sich Ihr Browser auf Ihrem Gerät: die Sprache, wenn Sie sie umschalten, und bei zeitweisen Hinweisfenstern oder Hinweisleisten, dass Sie den Hinweis geschlossen oder bei diesem Besuch schon gesehen haben. Diese Angaben enthalten keine persönlichen Daten und werden nicht an mich übertragen. Sie bleiben gespeichert, bis Sie die Websitedaten in Ihrem Browser löschen, beim Hinweis je nach Einstellung nur bis zum Ende des Besuchs. Rechtsgrundlage für das Speichern ist § 25 Abs. 2 Nr. 2 TDDDG." },
       { id: "d00018", art: "titel", g: "klein", x: "9. SSL-/TLS-Verschlüsselung" },
       { id: "d00019", art: "text", x: "Diese Website nutzt aus Sicherheitsgründen eine TLS-Verschlüsselung. Eine verschlüsselte Verbindung erkennen Sie am „https://\" und am Schloss-Symbol in Ihrer Browserzeile." },
       { id: "d00020", art: "titel", g: "klein", x: "10. Ihre Rechte" },
