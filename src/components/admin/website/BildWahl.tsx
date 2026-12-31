@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { RotateCw, Upload } from "lucide-react";
 import { api } from "../AdminShell";
 import { BILDER } from "@/lib/gestaltung";
-import { Fenster } from "./bausteine";
+import { Fenster, Wahl } from "./bausteine";
 
 // Bild aussuchen und zuschneiden. Quellen: Galerie (nur freigegebene), die
 // Bilder der Website, eigener Upload. Heraus kommt immer eine eigene Kopie
@@ -21,7 +21,10 @@ export async function hochladen(blob: Blob): Promise<string> {
   return d.pfad;
 }
 
-export default function BildWahl({ titel, form, start, fertig, zu, ohneZuschnitt }: {
+const FORMATE = [{ wert: "0", name: "Original" }, { wert: String(16 / 9), name: "16:9" }, { wert: String(16 / 10), name: "16:10" }, { wert: String(4 / 3), name: "4:3" }, { wert: "1", name: "Quadrat" }, { wert: String(4 / 5), name: "Hoch 4:5" }];
+
+export default function BildWahl({ titel, form, start, fertig, zu, ohneZuschnitt, formate }: {
+  formate?: boolean;      // das Seitenverhaeltnis laesst sich waehlen, „form“ ist nur der Anfang
   titel: string; form?: number; start?: string; fertig: (pfad: string) => void; zu: () => void; ohneZuschnitt?: boolean;
 }) {
   const [quelle, setQuelle] = useState<"galerie" | "website">("galerie");
@@ -53,7 +56,7 @@ export default function BildWahl({ titel, form, start, fertig, zu, ohneZuschnitt
   return (
     <Fenster titel={titel} zu={zu} breit>
       {bild
-        ? <Zuschnitt key={bild} src={bild} form={form} abbrechen={() => setBild(null)} fertig={fertig} />
+        ? <Zuschnitt key={bild} src={bild} form={form} formate={formate} abbrechen={() => setBild(null)} fertig={fertig} />
         : <>
           <div className="gst-reihe">
             <div className="gst-wahl schmal">
@@ -77,9 +80,9 @@ export default function BildWahl({ titel, form, start, fertig, zu, ohneZuschnitt
 // Ausschnitt ziehen, vergroessern, drehen, Licht. Gerechnet wird im Browser,
 // gespeichert das fertige Bild. Der Lichtfilter rechnet beim Speichern selbst
 // (canvas.filter fehlt in Safari) – mit denselben Formeln wie die CSS-Filter.
-function Zuschnitt({ src, form, abbrechen, fertig }: { src: string; form?: number; abbrechen: () => void; fertig: (pfad: string) => void }) {
+function Zuschnitt({ src, form: anfang, formate, abbrechen, fertig }: { src: string; form?: number; formate?: boolean; abbrechen: () => void; fertig: (pfad: string) => void }) {
   const cv = useRef<HTMLCanvasElement>(null), zug = useRef<{ x: number; y: number } | null>(null);
-  const [img, setImg] = useState<HTMLImageElement | null>(null);
+  const [img, setImg] = useState<HTMLImageElement | null>(null), [form, setForm] = useState(anfang || 0);
   const [v, setV] = useState({ zoom: 1, x: 0.5, y: 0.5, dreh: 0, hell: 100, kontrast: 100, farbe: 100 });
   const [status, setStatus] = useState<"" | "speichert">(""), [fehler, setFehler] = useState("");
 
@@ -148,6 +151,7 @@ function Zuschnitt({ src, form, abbrechen, fertig }: { src: string; form?: numbe
       </div>
       <div className="gst-zuschnitt-leiste">
         <p className="gst-hinweis">Ziehen verschiebt den Ausschnitt.</p>
+        {formate && <Wahl titel="Format" wert={String(form)} werte={FORMATE} aendern={f => setForm(Number(f))} />}
         {regler("zoom", "Vergrößern", 1, 5, 0.1, "×")}
         {regler("hell", "Helligkeit", 50, 160, 1, " %")}
         {regler("kontrast", "Kontrast", 50, 160, 1, " %")}

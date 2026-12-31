@@ -2,13 +2,15 @@
 import { useEffect, useRef, useState } from "react";
 import { ImagePlus, SendHorizontal, Trash2, X } from "lucide-react";
 import { api } from "../AdminShell";
-import { stelleName, type Stand } from "@/lib/gestaltung";
+import { abschnitteVon, bausteinFinden, heuteBerlin, stelleName, type Stand } from "@/lib/gestaltung";
+import { ANLAESSE, aktionVorlage, aktionZeit } from "@/lib/aktionen";
+import { artName } from "@/lib/bausteine";
+import { seiteSaeubern, type Inhalt } from "@/lib/seiten";
 import { anwenden, type Op } from "@/lib/gestaltungki";
 import { TEXTE } from "@/lib/texte";
 import { gleich } from "./zustand";
 import BildWahl from "./BildWahl";
 import type { Ziel } from "./Gestalter";
-import type { Inhalt } from "./Seiten";
 
 // Reiter „Assistent“: in eigenen Worten sagen, was sich aendern soll. Die
 // Antwort bringt einen Vorschlag mit, die Vorschau zeigt ihn sofort. Er wird
@@ -16,7 +18,9 @@ import type { Inhalt } from "./Seiten";
 
 type Meta = { ops?: Op[]; zeilen?: string[]; nein?: string[]; zustand?: string; bilder?: string[]; seite?: Inhalt & { name: string } };
 type Eintrag = { id: number; zeit: string; wer: "ich" | "bot"; text: string; meta: Meta };
-const IDEEN = ["Mach die Überschrift im Startbereich etwas größer", "Zeig die Projekte vor „Über mich“", "Schreib den Text unter „Über mich“ kürzer", "Bau eine Aktion: Website für Cafés zum Festpreis"];
+const IDEEN = ["Mach die Überschrift im Startbereich etwas größer", "Zeig die Projekte vor „Über mich“", "Schreib den Text unter „Über mich“ kürzer", "Füge einen Abschnitt „So läuft ein Projekt ab“ mit drei Schritten ein"];
+// Der naechste Anlass im Kalender.
+const naechster = (heute = heuteBerlin()) => ANLAESSE.filter(a => a.id !== "sonstiges").map(a => ({ name: a.name, bis: aktionZeit(aktionVorlage(a.id, heute).aktion, heute).bis })).filter(a => a.bis >= heute).sort((a, b) => a.bis.localeCompare(b.bis))[0]?.name;
 
 export default function Assistent({ stand, wahl, verfuegbar, zeigen, uebernehmen, seiteAnlegen }: {
   stand: Stand; wahl: Ziel | null; verfuegbar: boolean; zeigen: (s: Stand | null) => void; uebernehmen: (s: Stand) => void; seiteAnlegen: (name: string, inhalt: Inhalt) => Promise<void>;
@@ -61,13 +65,14 @@ export default function Assistent({ stand, wahl, verfuegbar, zeigen, uebernehmen
     catch (e) { setFehler(e instanceof Error ? e.message : "Löschen hat nicht geklappt."); }
   };
 
-  const gewaehlt = wahl ? (wahl.art === "text" ? `${stelleName(wahl.k).gruppe} · ${stelleName(wahl.k).name}` : wahl.art === "bild" ? "Bild" : "Abschnitt") : "";
+  const fund = wahl?.art === "baustein" ? bausteinFinden(stand, wahl.k) : null;
+  const gewaehlt = fund ? `${fund.titel} · ${artName(fund.b.art)}` : wahl && wahl.art !== "baustein" ? (wahl.art === "text" ? `${stelleName(wahl.k).gruppe} · ${stelleName(wahl.k).name}` : wahl.art === "bild" ? "Bild" : abschnitteVon(stand).find(a => a.id === wahl.k)?.titel || "Abschnitt") : "";
   return (
     <div className="gst-chat">
       <div className="gst-gespraech">
         {eintraege?.length === 0 && !denkt && <>
           <p className="gst-hinweis">Beschreiben, was sich ändern soll. Den Vorschlag zeigt zuerst nur die Vorschau.</p>
-          {verfuegbar && <div className="gst-ideen">{IDEEN.map(i => <button key={i} type="button" onClick={() => setText(i)}>{i}</button>)}</div>}
+          {verfuegbar && <div className="gst-ideen">{[...IDEEN, `Schalte ${naechster()} ein`].map(i => <button key={i} type="button" onClick={() => setText(i)}>{i}</button>)}</div>}
         </>}
         {!!eintraege?.length && <button type="button" className="gst-leeren" onClick={() => loeschen()}>Gespräch löschen</button>}
         {eintraege?.map(e => {
@@ -87,7 +92,7 @@ export default function Assistent({ stand, wahl, verfuegbar, zeigen, uebernehmen
               )}
               {m.seite && (
                 <div className="gst-vorschlag">
-                  <b>{m.seite.titel}</b><p className="gst-hinweis">{m.seite.abschnitte.length} Abschnitte, {m.seite.fragen.length} Fragen</p>
+                  <b>{m.seite.titel}</b><p className="gst-hinweis">{seiteSaeubern(m.seite).teile.length} Abschnitte, {m.seite.fragen.length} Fragen</p>
                   {offen ? <div className="gst-reihe"><button type="button" className="gst-knopf voll" onClick={async () => { const { name, ...inhalt } = m.seite!; try { await seiteAnlegen(name, inhalt); merken(e.id, "übernommen"); } catch (x) { setFehler(x instanceof Error ? x.message : "Anlegen hat nicht geklappt."); } }}>Seite anlegen</button><button type="button" className="gst-knopf" onClick={() => merken(e.id, "verworfen")}>Verwerfen</button></div> : <em>{m.zustand === "übernommen" ? "angelegt" : m.zustand}</em>}
                 </div>
               )}

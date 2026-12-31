@@ -1,7 +1,8 @@
 "use client";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { TEXTE, type Sprache, type Texte } from "./texte";
-import { BILDER, LINKS, textMischen, type SeitenLink, type Stand } from "./gestaltung";
+import { BILDER, LINKS, textMischen } from "./oeffentlich";
+import type { SeitenLink, Stand } from "./gestaltung";
 
 // Zwei Dinge fuer die ganze Startseite: die Sprache und die Gestaltung.
 //
@@ -17,16 +18,19 @@ import { BILDER, LINKS, textMischen, type SeitenLink, type Stand } from "./gesta
 
 const SCHLUESSEL = "aiy-sprache";
 
-type Mitgabe = { stand?: Stand; seiten?: SeitenLink[]; aktion?: boolean };
+type Mitgabe = { stand?: Stand; seiten?: SeitenLink[]; aktion?: string };
 declare global { interface Window { __AIY?: Mitgabe } }
 
 type Wert = {
   sprache: Sprache; setSprache: (s: Sprache) => void; t: Texte;
-  stand: Stand; setStand: (s: Stand) => void; seiten: SeitenLink[]; aktion: boolean; setAktion: (an: boolean) => void;
-  halten: boolean; setHalten: (an: boolean) => void;   // im Gestalter steht der Startbereich still
+  stand: Stand; setStand: (s: Stand) => void; seiten: SeitenLink[]; setSeiten: (l: SeitenLink[]) => void;
+  aktion: string; setAktion: (anlass: string) => void;            // welche Aktion sich zeigt, sonst leer
+  halten: boolean; setHalten: (an: boolean) => void;              // im Gestalter steht der Startbereich still
+  effekt: boolean; setEffekt: (an: boolean) => void;              // Effekte lassen sich dort abschalten
 };
 const Kontext = createContext<Wert>({
-  sprache: "de", setSprache: () => {}, t: TEXTE.de, stand: {}, setStand: () => {}, seiten: [], aktion: false, setAktion: () => {}, halten: false, setHalten: () => {},
+  sprache: "de", setSprache: () => {}, t: TEXTE.de, stand: {}, setStand: () => {}, seiten: [], setSeiten: () => {},
+  aktion: "", setAktion: () => {}, halten: false, setHalten: () => {}, effekt: true, setEffekt: () => {},
 });
 
 const mitgabe = (): Mitgabe => (typeof window !== "undefined" && window.__AIY) || {};
@@ -44,10 +48,10 @@ function erkennen(): Sprache {
 export function SpracheProvider({ children }: { children: ReactNode }) {
   const [sprache, setSpracheRoh] = useState<Sprache>("de");
   const [stand, setStand] = useState<Stand>(() => mitgabe().stand || {});
-  const [seiten] = useState<SeitenLink[]>(() => mitgabe().seiten || []);
-  const [aktion, setAktion] = useState<boolean>(() => !!mitgabe().aktion);
-
+  const [seiten, setSeiten] = useState<SeitenLink[]>(() => mitgabe().seiten || []);
+  const [aktion, setAktion] = useState<string>(() => mitgabe().aktion || "");
   const [halten, setHalten] = useState(false);
+  const [effekt, setEffekt] = useState(true);
 
   // Im Gestalter bestimmt die Verwaltung die Sprache, nicht der Browser.
   useEffect(() => { if (!/[?&]gestalten\b/.test(window.location.search)) setSpracheRoh(erkennen()); }, []);
@@ -60,7 +64,7 @@ export function SpracheProvider({ children }: { children: ReactNode }) {
   const t = useMemo(() => textMischen(TEXTE[sprache], stand.texte?.[sprache]), [sprache, stand]);
 
   return (
-    <Kontext.Provider value={{ sprache, setSprache, t, stand, setStand, seiten, aktion, setAktion, halten, setHalten }}>
+    <Kontext.Provider value={{ sprache, setSprache, t, stand, setStand, seiten, setSeiten, aktion, setAktion, halten, setHalten, effekt, setEffekt }}>
       {children}
     </Kontext.Provider>
   );

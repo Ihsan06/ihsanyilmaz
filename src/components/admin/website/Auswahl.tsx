@@ -1,23 +1,25 @@
 "use client";
-import { AlignCenter, AlignLeft, AlignRight, Bold, Italic } from "lucide-react";
-import { ABSCHNITTE, ABSTAND_MAX, BILDER, GRUENDE, flach, maxLaenge, stelleName, type Grund, type Stand, type Stelle } from "@/lib/gestaltung";
+import { AlignCenter, AlignLeft, AlignRight, Bold, Italic, Trash2 } from "lucide-react";
+import { ABSTAND_MAX, BILDER, GRUENDE, UNSICHTBAR, abschnitteVon, bausteinFinden, flach, maxLaenge, stelleName, type Eigener, type Grund, type Stand, type Stelle } from "@/lib/gestaltung";
+import type { Baustein } from "@/lib/bausteine";
 import { TEXTE, type Sprache } from "@/lib/texte";
 import { Farbe, Regler, Schalter, Wahl } from "./bausteine";
+import Baukasten, { type Zielwahl } from "./Baukasten";
 import type { Ziel } from "./Gestalter";
 
 // Reiter „Auswahl“: alles zu dem, was in der Vorschau angeklickt ist – ein
-// Text, ein Bild oder ein ganzer Abschnitt mit der Liste seiner Texte.
+// Text, ein Bild, ein Abschnitt mit der Liste seiner Texte – oder, bei selbst
+// gebauten Abschnitten, der Baukasten.
 
 const IN: Record<string, string[]> = {
   leistungen: ["leistungen", "geo", "hero"], demo: ["demo"], "ueber-mich": ["ueber"], instagram: ["instagram"], projekte: ["projekte"], kontakt: ["kontakt"], rahmen: ["nav", "fuss"],
 };
-// Nur fuer Vorlesehilfen oder zurzeit nirgends zu sehen – taucht in den Listen nicht auf.
-const UNSICHTBAR = /^(hero\.(eyebrow|knopf)|leistungen\.titel|geo\.(punkte\.\d|aria)|ueber\.linkedinAria|instagram\.ansehen|kontakt\.karte|fuss\.text|aktion\.zu)$/;
 const LAGEN = [["links", AlignLeft, "Linksbündig"], ["mitte", AlignCenter, "Mittig"], ["rechts", AlignRight, "Rechtsbündig"]] as const;
 
-export default function Auswahl({ stand, aendern, wahl, waehlen, sprache, text, stelle, bildWaehlen, bildSetzen }: {
+export default function Auswahl({ stand, aendern, wahl, waehlen, sprache, text, stelle, bildWaehlen, bildSetzen, baustein, setBaustein, abschnittWeg, ziele }: {
   stand: Stand; aendern: (fn: (s: Stand) => void, gruppe?: string) => void; wahl: Ziel | null; waehlen: (z: Ziel | null) => void; sprache: Sprache;
   text: (k: string, w: string) => void; stelle: (k: string, neu: Partial<Stelle>, gruppe?: string) => void; bildWaehlen: (slot: string) => void; bildSetzen: (slot: string, p?: string) => void;
+  baustein: string; setBaustein: (id: string) => void; abschnittWeg: (id: string) => void; ziele: Zielwahl[];
 }) {
   const basis = flach(TEXTE[sprache]), t = (k: string) => stand.texte?.[sprache]?.[k] ?? basis[k] ?? "";
   const feld = (k: string, reihen?: number) => {
@@ -40,10 +42,14 @@ export default function Auswahl({ stand, aendern, wahl, waehlen, sprache, text, 
     ));
   };
 
-  if (!wahl) return (
+  // Ein Baustein gehoert zu seinem Abschnitt – gezeigt wird der, mit dem Baustein aufgeklappt.
+  const fund = wahl?.art === "baustein" ? bausteinFinden(stand, wahl.k) : null, id = fund?.art === "abschnitt" ? fund.id : wahl?.art === "abschnitt" ? wahl.k : "";
+  const a = abschnitteVon(stand).find(x => x.id === id);
+
+  if (!wahl || (!a && (wahl.art === "abschnitt" || wahl.art === "baustein"))) return (
     <>
       <p className="gst-hinweis">In der Vorschau etwas anklicken. Doppelklick auf einen Text ändert ihn direkt dort. Oder hier einen Bereich wählen:</p>
-      <div className="gst-kacheln">{ABSCHNITTE.filter(a => !stand.abschnitte?.aus?.includes(a.id)).map(a => <button key={a.id} type="button" onClick={() => waehlen({ art: "abschnitt", k: a.id })}>{a.titel}</button>)}</div>
+      <div className="gst-kacheln">{abschnitteVon(stand).filter(a => !stand.abschnitte?.aus?.includes(a.id)).map(a => <button key={a.id} type="button" onClick={() => waehlen({ art: "abschnitt", k: a.id })}>{a.titel}</button>)}</div>
       <h3 className="gst-titel">Menü und Fußzeile</h3>
       {liste("rahmen")}
     </>
@@ -51,10 +57,10 @@ export default function Auswahl({ stand, aendern, wahl, waehlen, sprache, text, 
 
   // ─── Bild ───
   if (wahl.art === "bild") {
-    const b = BILDER.find(x => x.slot === wahl.k), eigen = wahl.k === "aktion" ? stand.aktion?.bild : stand.bilder?.[wahl.k];
+    const b = BILDER.find(x => x.slot === wahl.k), eigen = stand.bilder?.[wahl.k];
     return (
       <>
-        <Kopf ort={b?.ort || "Aktion"} name={b?.titel || "Bild"} zu={() => waehlen(null)} />
+        <Kopf ort={b?.ort || ""} name={b?.titel || "Bild"} zu={() => waehlen(null)} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={eigen || b?.bild} alt="" className={`gst-bildschau ${b && b.form < 1 ? "hoch" : ""}`} />
         <div className="gst-reihe">
@@ -66,8 +72,10 @@ export default function Auswahl({ stand, aendern, wahl, waehlen, sprache, text, 
   }
 
   // ─── Abschnitt ───
-  if (wahl.art === "abschnitt") {
-    const a = ABSCHNITTE.find(x => x.id === wahl.k)!, g = stand.grund?.[a.id] || {};
+  if (a) {
+    const g = stand.grund?.[a.id] || {}, e = stand.eigene?.find(x => x.id === a.id);
+    const eigen = (fn: (e: Eigener) => void, gruppe?: string) => aendern(s => { const x = s.eigene?.find(y => y.id === a.id); if (x) fn(x); }, gruppe);
+    const schluessel = (b: Baustein, feld: "x" | "ende") => `b.${b.id}${feld === "ende" ? ".ende" : ""}`;
     const grund = (neu: Partial<Grund>, gruppe: string) => aendern(s => {
       const alle = (s.grund ??= {}), z = { ...alle[a.id], ...neu };
       for (const k of Object.keys(z) as (keyof Grund)[]) if (z[k] === undefined) delete z[k];
@@ -76,7 +84,14 @@ export default function Auswahl({ stand, aendern, wahl, waehlen, sprache, text, 
     const foto = g.foto === "aus" ? "" : g.foto || a.foto || "", hex = g.farbe?.startsWith("#") ? g.farbe : "";
     return (
       <>
-        <Kopf ort="Abschnitt" name={a.titel} zu={() => waehlen(null)} />
+        <Kopf ort={e ? "Eigener Abschnitt" : "Abschnitt"} name={a.titel} zu={() => waehlen(null)} />
+        {e && <>
+          <Baukasten liste={e.bausteine} aendern={(fn, gruppe) => eigen(x => fn(x.bausteine), gruppe)} offen={baustein} oeffnen={setBaustein} ziele={ziele}
+            wort={(b, feld) => (sprache === "de" ? b[feld] : stand.texte?.[sprache]?.[schluessel(b, feld)]) || ""} setWort={(b, feld, w) => text(schluessel(b, feld), w)} />
+          <h3 className="gst-titel">Abschnitt</h3>
+          <label className="gst-block">Name<input className="gst-feld" value={e.name} maxLength={40} onChange={x => eigen(z => { z.name = x.target.value; }, "name:" + a.id)} /><small>Nur hier zu sehen.</small></label>
+          <Wahl titel="Breite" wert={e.breite || "normal"} werte={[{ wert: "schmal", name: "Schmal" }, { wert: "normal", name: "Normal" }, { wert: "breit", name: "Breit" }]} aendern={b => eigen(x => { if (b === "normal") delete x.breite; else x.breite = b as Eigener["breite"]; })} />
+        </>}
         {a.oben ? <p className="gst-hinweis">Hintergrund und Bewegung stehen unter „Design“ → „Startbereich“.</p> : <>
           <Regler titel="Abstand oben" wert={g.oben ?? a.rem! * 16} min={0} max={ABSTAND_MAX} schritt={4} anzeige={`${g.oben ?? a.rem! * 16} px`} abweichend={g.oben !== undefined} zurueck={() => grund({ oben: undefined }, "oben")} aendern={v => grund({ oben: v === a.rem! * 16 ? undefined : v }, "oben")} />
           <Regler titel="Abstand unten" wert={g.unten ?? a.rem! * 16} min={0} max={ABSTAND_MAX} schritt={4} anzeige={`${g.unten ?? a.rem! * 16} px`} abweichend={g.unten !== undefined} zurueck={() => grund({ unten: undefined }, "unten")} aendern={v => grund({ unten: v === a.rem! * 16 ? undefined : v }, "unten")} />
@@ -98,8 +113,7 @@ export default function Auswahl({ stand, aendern, wahl, waehlen, sprache, text, 
             <Regler titel="Ausschnitt waagerecht" wert={g.fokus?.[0] ?? 50} min={0} max={100} anzeige={`${g.fokus?.[0] ?? 50} %`} abweichend={!!g.fokus} zurueck={() => grund({ fokus: undefined }, "fokus")} aendern={v => grund({ fokus: [v, g.fokus?.[1] ?? 50] }, "fokus")} />
           </>}
         </>}
-        <h3 className="gst-titel">Texte</h3>
-        {liste(a.id)}
+        {e ? <button type="button" className="gst-knopf" onClick={() => abschnittWeg(a.id)}><Trash2 size={14} /> Abschnitt entfernen</button> : <><h3 className="gst-titel">Texte</h3>{liste(a.id)}</>}
       </>
     );
   }

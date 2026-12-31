@@ -1,8 +1,8 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../AdminShell";
-import { saeubern, unterschiede, type Stand } from "@/lib/gestaltung";
-import { TEXTE, type Sprache } from "@/lib/texte";
+import { saeubern, uebersetzungSetzen, uebersetzungen, unterschiede, type Stand, type Zusatz } from "@/lib/gestaltung";
+import { TEXTE } from "@/lib/texte";
 
 // Der Entwurf im Gestalter: aendern, rueckgaengig, speichern. Oeffentlich wird
 // erst, was gespeichert ist.
@@ -67,20 +67,21 @@ export function useGestaltung() {
       let d = await schreiben(stand, server.version, unterschiede(vorher, stand, TEXTE).slice(0, 4).join(" · "), trotzdem);
       annehmen(d);
       setMeldung({ art: "gut", text: "Gespeichert. Die Website zeigt den neuen Stand." });
-      // Geaenderte deutsche Texte in EN und ES nachziehen, wo dort nichts von Hand steht.
-      const neu = veraltet(vorher, stand);
-      if (d.assistent && Object.keys(neu).length) {
+      // Was in EN und ES fehlt oder nicht mehr zum deutschen Text passt, zieht
+      // nach. Von Hand Geschriebenes bleibt – das zeigt der Bereich „Sprache“.
+      const auftrag = offeneUebersetzungen(d.stand);
+      if (d.assistent && auftrag.length) {
         setMeldung({ art: "gut", text: "Gespeichert. Englisch und Spanisch werden nachgezogen…" });
-        try {
-          const u = await api("/api/admin/gestaltung/uebersetzen", { method: "POST", body: JSON.stringify({ texte: neu }) });
+        const u = await uebersetzen(auftrag);
+        if (u.fertig.length) {
           const mit = structuredClone(d.stand);
-          for (const sp of ["en", "es"] as Sprache[]) mit.texte = { ...mit.texte, [sp]: { ...mit.texte?.[sp], ...u[sp] } };
+          eintragen(mit, u.fertig);
           d = await schreiben(mit, d.version, "Übersetzung Englisch und Spanisch");
-          // Nur uebernehmen, wenn in der Zwischenzeit nicht weitergearbeitet wurde.
+          // Nur uebernehmen, was inzwischen niemand weiterbearbeitet hat.
           setServer(d);
-          setEntwurf(e => { const z = structuredClone(e); for (const sp of ["en", "es"] as Sprache[]) z.texte = { ...z.texte, [sp]: { ...z.texte?.[sp], ...d.stand.texte?.[sp] } }; return z; });
-          setMeldung({ art: "gut", text: "Gespeichert, auch auf Englisch und Spanisch." });
-        } catch { setMeldung({ art: "fehler", text: "Deutsch ist gespeichert. Die Übersetzung hat nicht geklappt – bitte EN und ES von Hand anpassen." }); }
+          setEntwurf(e => { const z = structuredClone(e); eintragen(z, u.fertig); return z; });
+        }
+        setMeldung(u.fehler ? { art: "fehler", text: `Deutsch ist gespeichert, die Übersetzung nicht ganz: ${u.fehler}` } : { art: "gut", text: "Gespeichert, auch auf Englisch und Spanisch." });
       }
     } catch (e) { if (e instanceof Error && e.message) setMeldung({ art: "fehler", text: e.message }); }
     finally { setLaeuft(false); }
@@ -110,14 +111,36 @@ export function useGestaltung() {
 }
 export type Gestaltung = ReturnType<typeof useGestaltung>;
 
-// Deutsche Texte, die sich beim Speichern geaendert haben, deren englische und
-// spanische Fassung aber noch die alte ist.
-function veraltet(vorher: Stand, nachher: Stand): Record<string, string> {
-  const a = vorher.texte || {}, b = nachher.texte || {}, aus: Record<string, string> = {};
-  for (const [p, w] of Object.entries(b.de || {})) {
-    if (a.de?.[p] === w) continue;
-    if (a.en?.[p] !== b.en?.[p] || a.es?.[p] !== b.es?.[p]) continue;
-    aus[p] = w;
+// ─── Uebersetzen ─────────────────────────────────────────────────────
+export type Auftrag = { sp: Zusatz; k: string; de: string };
+export type Fassung = Auftrag & { wort: string };
+
+export const offeneUebersetzungen = (s: Stand): Auftrag[] => (["en", "es"] as Zusatz[]).flatMap(sp =>
+  uebersetzungen(s, TEXTE, sp).filter(u => !u.unsichtbar && !u.hand && (u.status === "fehlt" || u.status === "veraltet")).map(u => ({ sp, k: u.k, de: u.de })));
+
+// In Haeppchen, damit eine lange Liste nicht an einer Antwort haengt. Was
+// geklappt hat, bleibt auch dann, wenn ein spaeteres Haeppchen scheitert.
+export async function uebersetzen(auftrag: Auftrag[], stand?: (fertig: number) => void): Promise<{ fertig: Fassung[]; fehler: string }> {
+  const je = new Map<string, { de: string; sprachen: Zusatz[] }>();
+  for (const a of auftrag) { const x = je.get(a.k); if (x) x.sprachen.push(a.sp); else je.set(a.k, { de: a.de, sprachen: [a.sp] }); }
+  const pakete: { sprachen: Zusatz[]; texte: Record<string, string>; laenge: number }[] = [];
+  for (const [k, x] of je) {
+    let p = pakete.find(y => y.sprachen.join() === x.sprachen.join() && Object.keys(y.texte).length < 25 && y.laenge + x.de.length < 6000);
+    if (!p) pakete.push(p = { sprachen: x.sprachen, texte: {}, laenge: 0 });
+    p.texte[k] = x.de; p.laenge += x.de.length;
   }
-  return aus;
+  const fertig: Fassung[] = [];
+  for (const p of pakete) {
+    try {
+      const d = await api("/api/admin/gestaltung/uebersetzen", { method: "POST", body: JSON.stringify({ sprachen: p.sprachen, texte: p.texte }) });
+      for (const sp of p.sprachen) for (const [k, wort] of Object.entries((d[sp] || {}) as Record<string, string>)) fertig.push({ sp, k, wort, de: p.texte[k] });
+      stand?.(fertig.length);
+    } catch (e) { return { fertig, fehler: e instanceof Error ? e.message : "Claude ist gerade nicht erreichbar." }; }
+  }
+  return { fertig, fehler: fertig.length < auftrag.length ? "Einige Texte kamen nicht zurück." : "" };
+}
+// Traegt nur ein, wo der deutsche Text noch derselbe ist.
+export function eintragen(s: Stand, fertig: Fassung[]) {
+  const de = { en: new Map(uebersetzungen(s, TEXTE, "en").map(u => [u.k, u])), es: new Map(uebersetzungen(s, TEXTE, "es").map(u => [u.k, u])) };
+  for (const f of fertig) { const u = de[f.sp].get(f.k); if (u && u.de === f.de && !(u.hand && u.status === "ok")) uebersetzungSetzen(s, f.sp, f.k, f.wort, TEXTE); }
 }

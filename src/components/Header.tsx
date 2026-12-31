@@ -8,7 +8,8 @@ import { SPRACHEN } from "@/lib/texte";
 export default function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
-  const { t, sprache, setSprache } = useSprache();
+  const { t, sprache, setSprache, seiten } = useSprache();
+  const menue = seiten.filter(s => s.menue);      // selbst angelegte Seiten (Admin → Website → Seiten)
 
   const navLinks = [
     { href: "#leistungen", k: "nav.leistungen", label: t.nav.leistungen },
@@ -56,6 +57,9 @@ export default function Header() {
             {navLinks.map(l => (
               <a key={l.href} href={l.href} data-t={l.k} className="text-sm font-semibold text-[var(--fg)] hover:text-[var(--accent)] transition-colors">{l.label}</a>
             ))}
+            {menue.map(s => (
+              <a key={s.slug} href={`/website/${s.slug}`} className="text-sm font-semibold text-[var(--fg)] hover:text-[var(--accent)] transition-colors whitespace-nowrap hidden xl:inline">{s.titel}</a>
+            ))}
           </nav>
           <div className="hidden md:flex">{sprachwahl}</div>
           <button className="md:hidden text-[var(--fg)]" onClick={() => setOpen(!open)} aria-label="Menü">
@@ -68,6 +72,7 @@ export default function Header() {
           {navLinks.map(l => (
             <a key={l.href} href={l.href} data-t={l.k} className="font-semibold text-[var(--fg)] hover:text-[var(--accent)] transition-colors" onClick={() => setOpen(false)}>{l.label}</a>
           ))}
+          {menue.map(s => <a key={s.slug} href={`/website/${s.slug}`} className="font-semibold text-[var(--fg)] hover:text-[var(--accent)] transition-colors">{s.titel}</a>)}
           {sprachwahl}
           <a href="#kontakt" className="btn-primary px-4 py-2 text-sm" onClick={() => setOpen(false)} data-t="nav.anfragen">{t.nav.anfragen}</a>
         </div>

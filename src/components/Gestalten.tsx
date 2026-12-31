@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useSprache } from "@/lib/sprache";
-import type { Stand } from "@/lib/gestaltung";
+import type { SeitenLink, Stand } from "@/lib/gestaltung";
 import type { Sprache } from "@/lib/texte";
 
 // Die Vorschau-Seite des Gestalters (Admin → Website). Laeuft nur im Rahmen
@@ -14,10 +14,10 @@ import type { Sprache } from "@/lib/texte";
 // drueben. Die Rahmen um Elemente sind eigene Ebenen ueber der Seite: die
 // Elemente selbst gehoeren React und bleiben unberuehrt.
 
-type Art = "text" | "bild" | "abschnitt";
+type Art = "text" | "bild" | "abschnitt" | "baustein";
 type Ziel = { art: Art; k: string; el: HTMLElement };
 type VonDrueben =
-  | { aiy: "stand"; stand: Stand; css: string; sprache: Sprache; aktion: boolean }
+  | { aiy: "stand"; stand: Stand; css: string; sprache: Sprache; aktion: string; effekt: boolean; seiten: SeitenLink[] }
   | { aiy: "waehlen"; art: Art | null; k: string }
   | { aiy: "namen"; namen: Record<string, string>; titel: string };
 
@@ -31,7 +31,7 @@ function sichtbar(el: Element) {
 // Dieselbe Stelle kann mehrfach stehen (Menue und Fusszeile) – die sichtbare,
 // am naechsten zur Mitte des Fensters.
 function finden(art: Art, k: string): HTMLElement | null {
-  const wahl = art === "abschnitt" ? `#${CSS.escape(k)}` : art === "bild" ? `[data-bild="${CSS.escape(k)}"]` : `[data-t="${CSS.escape(k)}"],[data-g="${CSS.escape(k)}"]`;
+  const wahl = art === "abschnitt" ? `#${CSS.escape(k)}` : art === "baustein" ? `[data-b="${CSS.escape(k)}"]` : art === "bild" ? `[data-bild="${CSS.escape(k)}"]` : `[data-t="${CSS.escape(k)}"],[data-g="${CSS.escape(k)}"]`;
   const alle = [...document.querySelectorAll<HTMLElement>(wahl)].filter(sichtbar), mitte = window.innerHeight / 2;
   return alle.sort((a, b) => Math.abs(a.getBoundingClientRect().top - mitte) - Math.abs(b.getBoundingClientRect().top - mitte))[0] || null;
 }
@@ -50,6 +50,8 @@ function aufklappen(art: Art, k: string) {
 
 function zielVon(e: Element | null): Ziel | null {
   if (!e || e.closest(".g-ebene")) return null;
+  const baustein = e.closest<HTMLElement>("[data-b]");
+  if (baustein) return { art: "baustein", k: baustein.dataset.b!, el: baustein };
   const bild = e.closest<HTMLElement>("[data-bild]");
   if (bild) return { art: "bild", k: bild.dataset.bild!, el: bild };
   const text = e.closest<HTMLElement>("[data-t],[data-g]");
@@ -58,8 +60,14 @@ function zielVon(e: Element | null): Ziel | null {
   return ab ? { art: "abschnitt", k: ab.id, el: ab } : null;
 }
 
+// Der Text, den „Text ändern“ meint: die Stelle selbst oder der Text im Baustein.
+function textIn(z: Ziel): { el: HTMLElement; k: string } | null {
+  const el = z.art === "baustein" ? (z.el.matches("[data-t]") ? z.el : z.el.querySelector<HTMLElement>("[data-t]")) : z.art === "text" ? z.el : null;
+  return el?.dataset.t ? { el, k: el.dataset.t } : null;
+}
+
 export default function Gestalten() {
-  const { setStand, setSpracheNur, setAktion, setHalten } = useGestalterZugang();
+  const { setStand, setSpracheNur, setAktion, setHalten, setEffekt, setSeiten } = useGestalterZugang();
   const [namen, setNamen] = useState<Record<string, string>>({});
   const [wahl, setWahl] = useState<{ art: Art; k: string } | null>(null);
   const [zeiger, setZeiger] = useState<Ziel | null>(null);
@@ -78,7 +86,7 @@ export default function Gestalten() {
       if (d.aiy === "stand") {
         document.head.append(stil);                    // immer zuletzt, damit es gewinnt
         stil.textContent = d.css;
-        setStand(d.stand); setSpracheNur(d.sprache); setAktion(d.aktion);
+        setStand(d.stand); setSpracheNur(d.sprache); setAktion(d.aktion); setEffekt(d.effekt); setSeiten(d.seiten);
         requestAnimationFrame(() => window.dispatchEvent(new Event("aiy:gestaltung")));
       }
       if (d.aiy === "namen") setNamen(d.namen);
@@ -90,13 +98,13 @@ export default function Gestalten() {
           if (el && d.art === "text") senden({ aiy: "mass", k: d.k, px: px(el) });
           if (el && r && (r.bottom < 80 || r.top > window.innerHeight - 80)) el.scrollIntoView({ behavior: "smooth", block: d.art === "abschnitt" ? "start" : "center" });
         };
-        if (finden(d.art, d.k)) hin(); else if (aufklappen(d.art, d.k)) setTimeout(hin, 750);
+        if (finden(d.art, d.k)) hin(); else { aufklappen(d.art, d.k); setTimeout(hin, 750); }      // oder es entsteht gerade erst
       }
     };
     window.addEventListener("message", hoeren);
     senden({ aiy: "bereit" });
     return () => window.removeEventListener("message", hoeren);
-  }, [setStand, setSpracheNur, setAktion, setHalten]);
+  }, [setStand, setSpracheNur, setAktion, setHalten, setEffekt, setSeiten]);
 
   // Klicken, Zeigen, Schreiben
   useEffect(() => {
@@ -115,10 +123,13 @@ export default function Gestalten() {
       setSchreibt(false);
       if (uebernehmen && neu !== b.alt) senden({ aiy: "text", k: b.k, wert: neu });
     };
-    const schreiben = (z: Ziel) => {
-      if (z.art !== "text" || !z.el.dataset.t || z.el.querySelector("[data-t],svg,img,input")) return;
+    const schreiben = (ziel: Ziel) => {
+      const z = textIn(ziel);
+      if (!z || z.el.querySelector("[data-t],svg,img,input")) return;
       fertig(true);
       bearbeitet = { el: z.el, k: z.k, knoten: [...z.el.childNodes], alt: z.el.innerText };
+      // Bausteine zeigen beim Schreiben ihre Rohfassung – mit [Wort](Adresse) statt fertigem Link.
+      if (z.el.dataset.roh !== undefined) { z.el.replaceChildren(document.createTextNode(z.el.dataset.roh)); bearbeitet.alt = z.el.innerText; }
       z.el.setAttribute("contenteditable", "plaintext-only");
       z.el.style.cursor = "text";
       z.el.focus();
@@ -127,7 +138,7 @@ export default function Gestalten() {
     };
     const waehlen = (z: Ziel) => {
       setWahl({ art: z.art, k: z.k });
-      const ab = z.el.closest("main > section[id]");
+      const ab = z.el.closest("main > section[id],[data-anlass]");
       senden({ aiy: "wahl", art: z.art, k: z.k, px: px(z.el), abschnitt: ab?.id || "", breite: Math.round(z.el.getBoundingClientRect().width) });
     };
 
@@ -141,7 +152,7 @@ export default function Gestalten() {
       if (!reiter) { e.preventDefault(); e.stopPropagation(); }        // Umschalter bleiben, was sie sind
       if (z && !(reiter && !el.closest("[data-t]"))) waehlen(z);
     };
-    const doppelt = (e: MouseEvent) => { const z = zielVon(e.target as Element); if (z?.art === "text") { e.preventDefault(); schreiben(z); } };
+    const doppelt = (e: MouseEvent) => { const z = zielVon(e.target as Element); if (z?.art === "text" || z?.art === "baustein") { e.preventDefault(); schreiben(z); } };
     const zeigen = (e: MouseEvent) => {
       const z = bearbeitet ? null : zielVon(e.target as Element);
       if ((e.target as Element).closest?.(".g-ebene")) return;
@@ -150,7 +161,7 @@ export default function Gestalten() {
     const taste = (e: KeyboardEvent) => {
       if (bearbeitet) {
         if (e.key === "Escape") { e.preventDefault(); fertig(false); }
-        if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); fertig(true); }
+        if (e.key === "Enter" && !e.shiftKey && !bearbeitet.el.classList.contains("bs-text")) { e.preventDefault(); fertig(true); }
         e.stopPropagation();
         return;
       }
@@ -202,10 +213,10 @@ export default function Gestalten() {
         if (!el || s || !sichtbar(el)) l.style.display = "none";
         else {
           l.style.display = "flex";
-          const r = el.getBoundingClientRect(), z = f * 0.92, h = l.offsetHeight * z, b = l.offsetWidth * z;
-          let oben = w!.art === "text" ? r.top - h - 12 : Math.max(r.top, 64) + 12;
-          if (w!.art === "text" && oben < 68) oben = r.bottom + 12;
-          const links = w!.art === "text" ? r.left - 4 : r.right - b - 14;
+          const textlich = w!.art === "text" || w!.art === "baustein", r = el.getBoundingClientRect(), z = f * 0.92, h = l.offsetHeight * z, b = l.offsetWidth * z;
+          let oben = textlich ? r.top - h - 12 : Math.max(r.top, 64) + 12;
+          if (textlich && oben < 68) oben = r.bottom + 12;
+          const links = textlich ? r.left - 4 : r.right - b - 14;
           l.style.top = `${Math.min(oben, window.innerHeight - h - 8) / z}px`;
           l.style.left = `${Math.max(8, Math.min(links, window.innerWidth - b - 8)) / z}px`;
         }
@@ -216,8 +227,9 @@ export default function Gestalten() {
   }, []);
 
   const tun = (name: string, extra: object = {}) => () => senden({ aiy: "befehl", name, ...wahl, ...extra });
-  const el = wahl?.art === "text" ? finden("text", wahl.k) : null;
-  const tippbar = !!el && !!el.dataset.t && !el.querySelector("[data-t],svg,img");
+  const el = wahl?.art === "text" || wahl?.art === "baustein" ? finden(wahl.art, wahl.k) : null;
+  const tippbar = !!el && !!textIn({ ...wahl!, el }) && (wahl!.art === "baustein" || !el.querySelector("[data-t],svg,img"));
+  const schreibknopf = tippbar && <button onClick={() => window.dispatchEvent(new CustomEvent("aiy:befehl", { detail: "schreiben" }))} title="Text direkt hier ändern (oder Doppelklick)">Text ändern</button>;
 
   return createPortal(
     <div className="g-ebene">
@@ -226,10 +238,16 @@ export default function Gestalten() {
       <div ref={rahmenWahl} className={`g-rahmen gewaehlt ${schreibt ? "schreibt" : ""}`} />
       <div ref={leiste} className="g-leiste" role="toolbar">
         {wahl?.art === "text" && <>
-          {tippbar && <button onClick={() => window.dispatchEvent(new CustomEvent("aiy:befehl", { detail: "schreiben" }))} title="Text direkt hier ändern (oder Doppelklick)">Text ändern</button>}
+          {schreibknopf}
           <button onClick={tun("groesse", { um: -5 })} title="Kleiner">A−</button>
           <button onClick={tun("groesse", { um: 5 })} title="Größer">A+</button>
           <button onClick={tun("aus")} title="Ausblenden oder wieder zeigen">Aus/An</button>
+        </>}
+        {wahl?.art === "baustein" && <>
+          {schreibknopf}
+          <button onClick={tun("hoch")} title="Nach oben">▲</button>
+          <button onClick={tun("runter")} title="Nach unten">▼</button>
+          <button onClick={tun("weg")} title="Baustein entfernen">Entfernen</button>
         </>}
         {wahl?.art === "bild" && <button onClick={tun("bild")} title="Anderes Bild wählen oder zuschneiden">Bild ändern</button>}
         {wahl?.art === "abschnitt" && <>
@@ -247,7 +265,7 @@ export default function Gestalten() {
 // Sprache setzen, ohne sie im Browser zu merken – die Vorschau soll die
 // eigene Einstellung auf der Website nicht umstellen.
 function useGestalterZugang() {
-  const { setStand, setSprache, setAktion, setHalten } = useSprache();
+  const { setStand, setSprache, setAktion, setHalten, setEffekt, setSeiten } = useSprache();
   const nur = useRef(setSprache);
   useEffect(() => { nur.current = setSprache; });
   const [setSpracheNur] = useState(() => (s: Sprache) => {
@@ -256,7 +274,7 @@ function useGestalterZugang() {
     nur.current(s);
     try { if (alt === null) localStorage.removeItem("aiy-sprache"); else localStorage.setItem("aiy-sprache", alt); } catch {}
   });
-  return { setStand, setSpracheNur, setAktion, setHalten };
+  return { setStand, setSpracheNur, setAktion, setHalten, setEffekt, setSeiten };
 }
 
 const STIL = `

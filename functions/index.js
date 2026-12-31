@@ -6,25 +6,30 @@
 //   - window.__AIY mit dem Stand – React beginnt damit und rendert dasselbe
 //   - dieselben Texte und Bilder direkt im HTML, damit nichts nachspringt und
 //     Suchmaschinen wie KI-Dienste den aktuellen Wortlaut lesen
-//   - ausgeblendete Abschnitte fallen ganz weg
+//   - ausgeblendete Abschnitte fallen ganz weg, selbst gebaute kommen dazu
+//   - mit auf den Weg geht nur, was gerade gilt (oeffentlich)
 //
 // Ist nichts geaendert oder die Datenbank nicht erreichbar, geht die Seite
 // genau so raus, wie sie gebaut ist. Nur „/“ laeuft hier durch – Bilder, CSS
 // und alle anderen Seiten kosten keinen Funktionsaufruf.
-import { standLesen, gestaltungCss, istLeer, aktionLaeuft, heuteBerlin, flach } from './_lib/gestaltung.js';
+import { standLesen, gestaltungCss, istLeer, oeffentlich, heuteBerlin, flach } from './_lib/gestaltung.js';
+import { eigenerInnen, eigenerKlasse, esc } from './_lib/bausteine.js';
 import { seitenLinks } from './_lib/gestaltungseiten.js';
 import { TEXTE } from '../src/lib/texte.ts';
 
+// Dieselben Klassen wie in components/Header.tsx
+const MENUE_KLASSE = 'text-sm font-semibold text-[var(--fg)] hover:text-[var(--accent)] transition-colors';
 const sicher = o => JSON.stringify(o).replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, '');
 
 export async function onRequestGet({ request, env, next }) {
-  let stand = {}, seiten = [];
+  let gespeichert = {}, seiten = [];
   try {
-    [{ stand }, seiten] = await Promise.all([standLesen(env.DB), seitenLinks(env.DB)]);
+    [{ stand: gespeichert }, seiten] = await Promise.all([standLesen(env.DB), seitenLinks(env.DB)]);
   } catch (err) {
     console.error('Gestaltung nicht lesbar – Seite geht wie gebaut raus:', err);
   }
   const imGestalter = new URL(request.url).searchParams.has('gestalten');
+  const { stand, aktion } = oeffentlich(gespeichert, heuteBerlin());
   if ((istLeer(stand) && !seiten.length) || imGestalter) return next();
 
   // Ohne die Bedingungen des Browsers fragen: ein 304 bezoege sich auf die
@@ -34,7 +39,6 @@ export async function onRequestGet({ request, env, next }) {
   const roh = await next(new Request(request, { headers: kopf }));
   if (!(roh.headers.get('content-type') || '').includes('text/html')) return roh;
 
-  const aktion = aktionLaeuft(stand.aktion, heuteBerlin());
   const css = gestaltungCss(stand);
   const eigene = (stand.texte && stand.texte.de) || {}, basis = flach(TEXTE.de);
   const weg = new Set((stand.abschnitte && stand.abschnitte.aus) || []);
@@ -57,9 +61,12 @@ export async function onRequestGet({ request, env, next }) {
     .on('a[data-link]', { element(el) { const l = (stand.links || {})[el.getAttribute('data-link')]; if (l) el.setAttribute('href', l); } });
   if (weg.size) rw = rw.on('main > section', { element(el) { if (weg.has(el.getAttribute('id'))) el.remove(); } });
   if (seiten.length) {
-    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     rw = rw.on('.fuss-links', { element(el) { el.append(seiten.map(s => `<a href="/website/${s.slug}">${esc(s.titel)}</a>`).join(''), { html: true }); } });
+    const menue = seiten.filter(s => s.menue);
+    if (menue.length) rw = rw.on('header nav', { element(el) { el.append(menue.map(s => `<a href="/website/${s.slug}" class="${MENUE_KLASSE} whitespace-nowrap hidden xl:inline">${esc(s.titel)}</a>`).join(''), { html: true }); } });
   }
+  // Selbst gebaute Abschnitte stehen im HTML hinter den gebauten; die Reihenfolge macht das CSS.
+  if (stand.eigene) rw = rw.on('main', { element(el) { el.append(stand.eigene.map(e => `<section id="${e.id}" class="${eigenerKlasse}">${eigenerInnen(e)}</section>`).join(''), { html: true }); } });
 
   const aus = rw.transform(roh);
   const h = new Headers(aus.headers);

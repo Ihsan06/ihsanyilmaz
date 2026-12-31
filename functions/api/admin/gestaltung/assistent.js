@@ -59,7 +59,7 @@ export const onRequestPost = nurAngemeldet(async ({ request, env }) => {
   } catch (err) { return json({ ok: false, error: err.message }, 502); }
 
   const v = anwenden(stand, a.aenderungen, TEXTE);
-  const seite = a.seite && a.seite.titel ? { name: String(a.seite.name || a.seite.titel).slice(0, 40), ...seiteSaeubern({ ...a.seite, bild: bilder[0] || '' }, b => BILDPFAD.test(b || '')) } : null;
+  const seite = a.seite && a.seite.titel ? { name: String(a.seite.name || a.seite.titel).slice(0, 40), ...seiteSaeubern({ ...a.seite, bild: bilder[0] || '' }) } : null;
   await schreiben(env.DB, 'ich', nachricht, bilder.length ? { bilder } : {});
   const eintrag = await schreiben(env.DB, 'bot', String(a.antwort || '').slice(0, 2000), {
     ...(v.zeilen.length ? { ops: a.aenderungen, zeilen: v.zeilen, zustand: 'offen' } : {}),

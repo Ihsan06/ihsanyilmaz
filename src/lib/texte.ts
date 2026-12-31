@@ -131,12 +131,7 @@ const DE = {
     zustimmung2: " zu. Ich antworte innerhalb von 24 Stunden.",
   },
   // Hinweis vor oder ueber der Seite – an und aus im Adminbereich unter „Website“
-  aktion: {
-    titel: "Neu: Café-Websites mit Aktionsfenster",
-    text: "Weihnachten, Silvester oder Weinfest – in Minuten auf Ihrer Startseite. In der Demo zum Anschauen.",
-    knopf: "Demo ansehen",
-    zu: "Schließen",
-  },
+  aktion: { zu: "Schließen" },
   fuss: {
     text: "Websites für lokale Betriebe und kleine Unternehmen.",
     impressum: "Impressum", datenschutz: "Datenschutz",
@@ -272,12 +267,7 @@ const EN: Texte = {
     datenschutz: "privacy policy",
     zustimmung2: ". I reply within 24 hours.",
   },
-  aktion: {
-    titel: "New: café websites with promo windows",
-    text: "Christmas, New Year's Eve or a wine festival – on your homepage in minutes. See it in the demo.",
-    knopf: "View demo",
-    zu: "Close",
-  },
+  aktion: { zu: "Close" },
   fuss: {
     text: "Websites for local businesses and small companies.",
     impressum: "Legal notice", datenschutz: "Privacy",
@@ -411,12 +401,7 @@ const ES: Texte = {
     datenschutz: "política de privacidad",
     zustimmung2: ". Respondo en un plazo de 24 horas.",
   },
-  aktion: {
-    titel: "Nuevo: páginas web para cafés con ventana de promoción",
-    text: "Navidad, Nochevieja o fiesta del vino: en minutos en su página de inicio. Véalo en la demo.",
-    knopf: "Ver demo",
-    zu: "Cerrar",
-  },
+  aktion: { zu: "Cerrar" },
   fuss: {
     text: "Páginas web para negocios locales y pequeñas empresas.",
     impressum: "Aviso legal", datenschutz: "Privacidad",

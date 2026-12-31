@@ -302,24 +302,39 @@ html, body {
   background:rgba(5,9,13,.62); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); animation:aktion-auf .3s ease-out;
 }
 .aktion-fenster {
-  position:relative; width:min(520px, 100%); max-height:calc(100dvh - 40px); overflow:auto; border-radius:calc(var(--radius) * 1.5);
+  position:relative; width:min(540px, 100%); max-height:calc(100dvh - 40px); overflow:auto; border-radius:calc(var(--radius) * 1.5); outline:none;
   background:var(--surface); border:1px solid color-mix(in srgb, var(--accent) 34%, var(--border)); box-shadow:0 30px 90px rgba(0,0,0,.6);
 }
-.aktion-fenster > img { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; }
-.aktion-inhalt { padding:28px; display:flex; flex-direction:column; align-items:flex-start; gap:14px; }
-.aktion-inhalt p { margin:0; }
+.aktion-inhalt { padding:clamp(24px, 5vw, 34px); }
+/* Ein Foto ganz oben geht bis an den Rand des Fensters. */
+.aktion-inhalt .bs > .bs-bild.voll:first-child { margin:calc(clamp(24px, 5vw, 34px) * -1) calc(clamp(24px, 5vw, 34px) * -1) 4px; max-width:none; }
+.aktion-inhalt .bs > .bs-bild.voll:first-child img { display:block; border-radius:0; aspect-ratio:16/9; object-fit:cover; }
 .aktion-zu {
-  position:absolute; right:12px; top:12px; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; cursor:pointer;
+  position:absolute; right:12px; top:12px; z-index:2; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; cursor:pointer;
   background:rgba(10,15,20,.6); border:1px solid rgba(255,255,255,.2); color:#fff;
 }
 .aktion-leiste {
-  position:fixed; left:0; right:0; bottom:0; z-index:70; display:flex; align-items:center; justify-content:center; gap:10px 18px; flex-wrap:wrap; padding:12px 56px 12px 20px;
-  background:color-mix(in srgb, var(--accent-2) 30%, var(--bg)); border-top:1px solid color-mix(in srgb, var(--accent) 40%, transparent); backdrop-filter:blur(10px);
+  position:fixed; left:0; right:0; bottom:0; z-index:70; display:flex; align-items:center; justify-content:center; gap:10px 22px; flex-wrap:wrap; padding:12px 56px 12px 20px;
+  background:color-mix(in srgb, var(--accent-2) 30%, var(--bg)); border-top:1px solid color-mix(in srgb, var(--accent) 40%, transparent); backdrop-filter:blur(10px); animation:aktion-auf .3s ease-out;
 }
-.aktion-leiste p { margin:0; font-size:.9rem; color:var(--fg-muted); } .aktion-leiste b { color:var(--fg); }
+.aktion-leiste > div, .aktion-leiste .bs { display:contents; }
+.aktion-leiste p { margin:0; font-size:.92rem; color:var(--fg-muted); } .aktion-leiste b { color:var(--fg); } .aktion-leiste p a:not(.bs-knopf) { color:var(--accent); text-decoration:underline; }
+.aktion-leiste .bs-knopf { padding:9px 18px; font-size:.9rem; }
+.aktion-leiste .bs-zaehler { display:flex; align-items:center; gap:10px; } .aktion-leiste .bs-zaehler p { margin:0; font-size:.82rem; }
+.aktion-leiste .bs-uhr { width:auto; grid-template-columns:repeat(4, 46px); gap:5px; } .aktion-leiste .bs-uhr span { padding:5px 4px; } .aktion-leiste .bs-uhr b { font-size:1rem; } .aktion-leiste .bs-uhr small { font-size:.6rem; }
 .aktion-leiste > button { position:absolute; right:14px; top:50%; transform:translateY(-50%); background:none; border:0; color:var(--fg-muted); cursor:pointer; padding:6px; }
 @keyframes aktion-auf { from { opacity:0; } }
-@media (prefers-reduced-motion: reduce) { .aktion-schleier { animation:none; } }
+@media (prefers-reduced-motion: reduce) { .aktion-schleier, .aktion-leiste { animation:none; } }
+
+/* Kopf: mit eigenen Seiten im Menue ruecken die Punkte zusammen. */
+header nav:has(> a:nth-of-type(5)) { gap:1.35rem; } header nav:has(> a:nth-of-type(5)) > a { white-space:nowrap; }
+@media (min-width:1280px) { header > div:has(nav > a:nth-of-type(6)) { width:100%; max-width:80rem; } }      /* ab zwei eigenen Seiten so breit wie der Inhalt */
+
+/* ─── Impressum und Datenschutz (components/Rechtstext.tsx) ─── */
+.recht h1 { margin:0 0 2.5rem; font-size:1.875rem; font-weight:700; line-height:1.2; color:var(--fg); }
+.recht .bs { gap:12px; }
+.recht .bs-titel.klein { margin-top:20px; font-family:var(--font-body); font-size:1rem; letter-spacing:0; line-height:1.5; }
+.recht .bs-text, .recht .bs-liste { font-size:.875rem; } .recht .bs-liste { gap:4px; }
 
 /* ─── Projekte als scrollbare Zeile ─── */
 .projekt-leiste {

@@ -7,6 +7,7 @@ import Portfolio from "@/components/Portfolio";
 import Instagram from "@/components/Instagram";
 import Contact from "@/components/Contact";
 import Footer from "@/components/Footer";
+import Eigene from "@/components/Eigene";
 import Aktion from "@/components/Aktion";
 import GestaltenLader from "@/components/GestaltenLader";
 import { SpracheProvider } from "@/lib/sprache";
@@ -53,6 +54,7 @@ export default function Home() {
         <Instagram />
         <Portfolio />
         <Contact />
+        <Eigene />
       </main>
       <Footer />
       <Aktion />

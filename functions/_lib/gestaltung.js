@@ -19,7 +19,21 @@
 //   grund     { abschnitt: { oben, unten, farbe, foto, schleier, fokus } }
 //   bilder    { slot: '/bilder/website/<hex>.jpg' }
 //   links     { id: 'https://…' }
-//   aktion    { an, art, von, bis, ziel, bild }
+//   eigene    [{ id: 'eigen-…', name, breite, bausteine[] }]   selbst gebaute Abschnitte
+//   geloescht [ … ]                                 die letzten fuenf entfernten davon
+//   aktionen  { anlass: { … } }                     siehe aktionen.js
+//   recht     { impressum|datenschutz: { bausteine[] } }   eigene Fassung statt recht.js
+//   basis     { en|es: { pfad: pruefsumme } }       zu welchem deutschen Wortlaut die
+//             Uebersetzung gehoert; „!“ davor = von Hand geschrieben
+//
+// Bausteine (bausteine.js) tragen ihren deutschen Text selbst; die Fassungen in
+// EN und ES stehen unter texte.en['b.<id>'].
+import { ARTEN, BAUSTEIN_CSS, BILDPFAD, HEX, artName, bausteinMax, bausteineSaeubern, hash, linkSauber, ohneSteuer, textFelder, textSauber } from './bausteine.js';
+import { ANLAESSE, aktionSaeubern, aktionenHeute, alteAktion, anlassName } from './aktionen.js';
+import { RECHT } from './recht.js';
+import { BILDER, LINKS, heuteBerlin, textMischen } from './oeffentlich.js';
+export { BILDER, LINKS, heuteBerlin, textMischen };
+export { BILDPFAD, linkSauber };
 
 export const SPRACHEN = ['de', 'en', 'es'];
 
@@ -34,7 +48,12 @@ export const ABSCHNITTE = [
   { id: 'kontakt', titel: 'Kontakt', rem: 6, fest: true },
 ];
 const BEWEGLICH = ABSCHNITTE.filter(a => !a.oben).map(a => a.id);
-const NACH_ABSCHNITT = new Map(ABSCHNITTE.map(a => [a.id, a]));
+// Eigene Abschnitte kommen je nach Stand dazu.
+export const MAX_EIGENE = 8;
+const EIGEN = /^eigen-[a-z0-9]{6}$/;
+export const istEigen = id => EIGEN.test(id || '');
+export const abschnitteVon = s => [...ABSCHNITTE, ...((s && s.eigene) || []).map(e => ({ id: e.id, titel: e.name, rem: 5, eigen: true }))];
+export const reihenfolgeVon = s => (s && s.abschnitte && s.abschnitte.reihenfolge) || [...BEWEGLICH, ...((s && s.eigene) || []).map(e => e.id)];
 export const ABSTAND_MAX = 240;
 
 export const GRUENDE = [
@@ -113,32 +132,7 @@ export const VORLAGEN = [
   { id: 'klassisch', name: 'Klassisch', werte: { 'schrift.ueberschrift': 'playfair', 'schrift.text': 'inter', 'form.ecken': 'eckig' } },
 ];
 
-// ─── Bilder ──────────────────────────────────────────────────────────
-// Slot → gebautes Bild. „form“ ist das Seitenverhaeltnis, in dem das Bild auf
-// der Seite steht – die Bildbearbeitung schlaegt genau diesen Zuschnitt vor.
-const L = n => `/leistungen/${n}.jpg`;
-export const BILDER = [
-  ...[
-    ['web-start', 'Autohaus, Startseite'], ['handy-start', 'Autohaus am Handy'], ['web-autohaus2', 'Autohaus, zweites Design'], ['handy-autohaus2', 'Zweites Design am Handy'],
-    ['web-fahrzeuge', 'Fahrzeuge'], ['handy-fahrzeuge', 'Fahrzeuge am Handy'],
-    ['web-cafe', 'Café, Startseite'], ['handy-cafe', 'Café am Handy'], ['web-karte', 'Speisekarte'], ['handy-karte', 'Speisekarte am Handy'],
-    ['web-aktion', 'Aktionsfenster'], ['handy-aktion', 'Aktionsfenster am Handy'],
-    ['adm-uebersicht', 'Verwaltung: Übersicht'], ['adm-reservierungen', 'Verwaltung: Reservierungen'], ['adm-karte', 'Verwaltung: Speisekarte'],
-    ['adm-monitoring', 'Verwaltung: Monitoring'], ['adm-belegung', 'Verwaltung: Belegung'],
-    ['ki-gestalten', 'Website gestalten'], ['ki-aktion', 'Aktionen bauen'], ['ki-content', 'Content erstellen'], ['ki-messenger', 'Updates per Chat-Bot'],
-  ].map(([n, titel]) => ({ slot: 'leistung.' + n, titel, ort: 'Startbereich', bild: L(n), form: n.startsWith('handy') ? 430 / 932 : 1.6 })),
-  { slot: 'demo.autohaus', titel: 'Handy links', ort: 'Demo Zugang', bild: L('handy-start'), form: 430 / 932 },
-  { slot: 'demo.cafe', titel: 'Handy rechts', ort: 'Demo Zugang', bild: L('handy-cafe'), form: 430 / 932 },
-];
 const NACH_SLOT = new Map(BILDER.map(b => [b.slot, b]));
-
-export const LINKS = [
-  { id: 'linkedin', titel: 'LinkedIn', standard: 'https://www.linkedin.com/in/ihsan-yilmaz-3a634713a/' },
-  { id: 'instagram', titel: 'Instagram', standard: 'https://www.instagram.com/aiy.web/' },
-];
-
-export const AKTION_STANDARD = { an: false, art: 'fenster', von: '', bis: '', ziel: '#demo', bild: '' };
-export const AKTION_ARTEN = [{ wert: 'fenster', name: 'Fenster vor der Seite' }, { wert: 'leiste', name: 'Leiste am unteren Rand' }];
 
 // ─── Texte: Stellen benennen ─────────────────────────────────────────
 const GRUPPE = { nav: 'Menü', hero: 'Startbereich', leistungen: 'Startbereich', geo: 'Startbereich · KI-Suche', demo: 'Demo Zugang', ueber: 'Über mich', instagram: 'Instagram', projekte: 'Projekte', kontakt: 'Kontakt', fuss: 'Fußzeile', aktion: 'Aktion' };
@@ -173,36 +167,9 @@ export function flach(objekt, vor = '', aus = {}) {
   return aus;
 }
 
-// Den eigenen Wortlaut ueber den gebauten legen. Gibt dasselbe Objekt zurueck,
-// wenn nichts zu tun ist (React rendert dann nicht neu).
-export function textMischen(gebaut, eigene) {
-  const pfade = Object.keys(eigene || {});
-  if (!pfade.length) return gebaut;
-  const neu = structuredClone(gebaut);
-  for (const p of pfade) {
-    const teile = p.split('.');
-    let o = neu;
-    for (let i = 0; i < teile.length - 1 && o; i++) o = o[teile[i]];
-    const k = teile[teile.length - 1];
-    if (o && typeof o[k] === 'string') o[k] = eigene[p];
-  }
-  return neu;
-}
-
 // ─── Pruefen ─────────────────────────────────────────────────────────
-const HEX = /^#[0-9a-f]{6}$/i;
-export const BILDPFAD = /^\/(?:bilder\/(?:website\/)?[a-f0-9]{24}\.(?:jpg|png|webp)|leistungen\/[a-z0-9-]{2,40}\.jpg)$/;
-const TAG = /^\d{4}-\d{2}-\d{2}$/;
 const obj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const zahl = (v, min, max) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null; };
-
-export function linkSauber(roh) {
-  const t = String(roh ?? '').trim();
-  if (!t || t.length > 300 || /[\s"'<>\\`]/.test(t)) return '';
-  if (/^#[a-z][a-z0-9-]{0,40}$/.test(t) || /^\/[a-z0-9][a-z0-9/_-]{0,120}$/i.test(t)) return t;
-  if (/^(mailto:[^@]+@[^@]+\.[a-z]{2,}|tel:\+?[\d]{5,20})$/i.test(t)) return t;
-  try { const u = new URL(t); return u.protocol === 'https:' && u.hostname.includes('.') ? u.href : ''; } catch { return ''; }
-}
 
 function wertPruefen(s, v) {
   if (s.art === 'farbe') return HEX.test(v) ? String(v).toUpperCase() : null;
@@ -210,20 +177,133 @@ function wertPruefen(s, v) {
   return zahl(v, s.min, s.max);
 }
 
-const ohneSteuer = s => Array.from(String(s)).filter(z => { const c = z.codePointAt(0); return c === 10 || (c >= 32 && c !== 127); }).join('');
 // Laenger als noetig wird kein Text: das Dreifache des Gebauten, mindestens 60.
 export const maxLaenge = gebaut => Math.min(700, Math.max(60, (gebaut || '').length * 3));
+
+// ─── Bausteine im Stand ──────────────────────────────────────────────
+const OHNE_UHR = ARTEN.map(a => a.art).filter(a => a !== 'zaehler');
+
+// Wo ein Baustein steht: { b, liste, art: 'abschnitt'|'aktion', id, titel }
+export function bausteinFinden(s, kennung) {
+  for (const e of (s && s.eigene) || []) { const b = e.bausteine.find(x => x.id === kennung); if (b) return { b, liste: e.bausteine, art: 'abschnitt', id: e.id, titel: e.name }; }
+  for (const [id, a] of Object.entries((s && s.aktionen) || {})) { const b = a.bausteine.find(x => x.id === kennung); if (b) return { b, liste: a.bausteine, art: 'aktion', id, titel: anlassName(id) }; }
+  return null;
+}
+// Alle Texte darin: pfad → { de, max, gruppe, name }
+export function bausteinTexte(s, auchGeloeschte = false) {
+  const aus = new Map();
+  const rein = (gruppe, liste) => { for (const b of liste) for (const [p, feld] of textFelder(b)) aus.set(p, { de: b[feld] || '', max: feld === 'x' ? bausteinMax(b.art) : 80, gruppe, name: feld === 'ende' ? 'Countdown, am Ende' : artName(b.art) }); };
+  for (const e of (s && s.eigene) || []) rein(e.name, e.bausteine);
+  for (const { id, name } of ANLAESSE) if (s && s.aktionen && s.aktionen[id]) rein('Aktion · ' + name, s.aktionen[id].bausteine);
+  if (auchGeloeschte) for (const e of (s && s.geloescht) || []) rein(e.name, e.bausteine);
+  return aus;
+}
+
+// ─── Uebersetzungen ──────────────────────────────────────────────────
+// Nur fuer Vorlesehilfen oder zurzeit nirgends zu sehen – taucht in den Listen nicht auf.
+export const UNSICHTBAR = /^(hero\.(eyebrow|knopf)|leistungen\.titel|geo\.(punkte\.\d|aria)|ueber\.linkedinAria|instagram\.ansehen|kontakt\.karte|fuss\.text|aktion\.zu)$/;
+
+// Jede Textstelle mit ihrer Fassung in „sp“ und deren Zustand:
+//   gebaut    nichts geaendert           ok        passt zum deutschen Text
+//   fehlt     noch keine Fassung         veraltet  der deutsche Text ist neuer
+//   „hand“ sagt dazu, ob sie von Hand geschrieben ist.
+export function uebersetzungen(s, TEXTE, sp) {
+  const de = flach(TEXTE.de), da = flach(TEXTE[sp]), t = (s && s.texte) || {}, eigenDe = t.de || {}, eigen = t[sp] || {}, basis = ((s && s.basis) || {})[sp] || {}, aus = [];
+  for (const [k, gebautDe] of Object.entries(de)) {
+    const text = eigenDe[k] ?? gebautDe, b = basis[k], n = stelleName(k);
+    let status = 'gebaut', hand = false;
+    if (b) { hand = b[0] === '!'; status = b.replace('!', '') === hash(text) ? 'ok' : 'veraltet'; }
+    else if (eigen[k] !== undefined) { status = 'ok'; hand = eigenDe[k] === undefined; }
+    else if (eigenDe[k] !== undefined) status = 'fehlt';
+    aus.push({ k, gruppe: n.gruppe, name: n.name, de: text, wort: eigen[k] ?? da[k], status, hand, max: maxLaenge(gebautDe), unsichtbar: UNSICHTBAR.test(k) });
+  }
+  for (const [k, x] of bausteinTexte(s)) {
+    if (!x.de.trim()) continue;
+    const b = basis[k], hat = eigen[k] !== undefined;
+    aus.push({ k, gruppe: x.gruppe, name: x.name, de: x.de, wort: eigen[k] ?? '', status: !hat ? 'fehlt' : b && b.replace('!', '') !== hash(x.de) ? 'veraltet' : 'ok', hand: !!b && b[0] === '!', max: Math.round(x.max * 1.5), unsichtbar: false });
+  }
+  return aus;
+}
+// Eine Fassung eintragen und merken, zu welchem deutschen Text sie gehoert.
+export function uebersetzungSetzen(s, sp, k, wort, TEXTE, hand = false) {
+  const block = k.startsWith('b.'), de = block ? (bausteinTexte(s).get(k) || {}).de : ((s.texte || {}).de || {})[k] ?? flach(TEXTE.de)[k];
+  if (de === undefined) return;
+  s.texte = s.texte || {}; s.basis = s.basis || {};
+  const t = (s.texte[sp] = s.texte[sp] || {}), b = (s.basis[sp] = s.basis[sp] || {});
+  if (!block && wort === flach(TEXTE[sp])[k]) delete t[k]; else t[k] = wort;
+  b[k] = (hand ? '!' : '') + hash(de);
+}
+
+// Einen Text aendern, egal in welcher Sprache. Wird der deutsche geaendert,
+// merkt sich der Stand vorher, zu welchem Wortlaut die Uebersetzungen gehoeren –
+// so faellt auf, dass sie jetzt veraltet sind.
+export function textSetzen(s, sp, k, wort, TEXTE, hand = true) {
+  if (sp !== 'de') { uebersetzungSetzen(s, sp, k, wort, TEXTE, hand); return; }
+  const block = k.startsWith('b.'), gebaut = flach(TEXTE.de)[k], ort = block && bausteinFinden(s, k.split('.')[1]);
+  if (block ? !ort : gebaut === undefined) return;
+  const feld = k.endsWith('.ende') ? 'ende' : 'x', vorher = block ? ort.b[feld] || '' : ((s.texte || {}).de || {})[k] ?? gebaut;
+  for (const x of ['en', 'es']) if (((s.texte || {})[x] || {})[k] !== undefined && !((s.basis || {})[x] || {})[k]) { s.basis = s.basis || {}; (s.basis[x] = s.basis[x] || {})[k] = hash(vorher); }
+  if (block) { ort.b[feld] = wort; return; }
+  s.texte = s.texte || {};
+  const de = (s.texte.de = s.texte.de || {});
+  if (wort === gebaut) delete de[k]; else de[k] = wort;
+}
+
+// Was davon Besucher bekommen: ohne Entwuerfe, Geloeschtes und Aktionen, die
+// gerade nicht laufen. „aktion“ ist die, die sich heute zeigt.
+export function oeffentlich(s, heute) {
+  const { basis, geloescht, recht, aktionen, ...z } = s || {}, [aktion = ''] = aktionenHeute(aktionen, heute), weg = (z.abschnitte || {}).aus || [];
+  if (z.eigene) z.eigene = z.eigene.filter(e => !weg.includes(e.id));
+  if (z.eigene && !z.eigene.length) delete z.eigene;
+  if (aktion) z.aktionen = { [aktion]: aktionen[aktion] };
+  const da = bausteinTexte(z);
+  if (z.texte) z.texte = Object.fromEntries(Object.entries(z.texte).map(([sp, t]) => [sp, Object.fromEntries(Object.entries(t).filter(([p]) => !p.startsWith('b.') || da.has(p)))]));
+  return { stand: z, aktion };
+}
 
 // Bringt einen beliebigen Stand in Form. TEXTE sind die gebauten Texte
 // (src/lib/texte.ts) – nur Stellen, die es dort gibt, werden angenommen.
 export function saeubern(roh, TEXTE) {
-  const r = obj(roh), aus = { texte: {}, werte: {}, stellen: {}, abschnitte: {}, grund: {}, bilder: {}, links: {}, aktion: {} };
+  let r = obj(roh);
+  const aus = { texte: {}, werte: {}, stellen: {}, abschnitte: {}, grund: {}, bilder: {}, links: {}, eigene: [], geloescht: [], aktionen: {}, recht: {}, basis: {} };
   const abgelehnt = [];
   const gebaut = flach(TEXTE.de);
+  if (Object.keys(obj(r.aktion)).length && !r.aktionen) {
+    const alt = alteAktion(r), t = obj(r.texte);
+    r = { ...r, aktionen: { sonstiges: alt.aktion }, texte: { ...t, en: { ...t.en, ...alt.texte.en }, es: { ...t.es, ...alt.texte.es } } };
+  }
+
+  // Zuerst alles aus Bausteinen: davon haengt ab, welche Abschnitte und
+  // Uebersetzungen es gibt.
+  const gesehen = new Set(), ids = new Set();
+  for (const [k, max] of [['eigene', MAX_EIGENE], ['geloescht', 5]]) {
+    for (const [i, e] of (Array.isArray(r[k]) ? r[k] : []).map(obj).entries()) {
+      if (aus[k].length >= max) break;
+      const id = istEigen(e.id) ? e.id : 'eigen-' + hash(k + i + JSON.stringify(e));
+      if (ids.has(id)) continue;
+      ids.add(id);
+      aus[k].push({ id, name: ohneSteuer(e.name || '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Abschnitt', ...(['schmal', 'breit'].includes(e.breite) ? { breite: e.breite } : {}), bausteine: bausteineSaeubern(e.bausteine, { gesehen }) });
+    }
+  }
+  for (const { id } of ANLAESSE) if (obj(r.aktionen)[id]) aus.aktionen[id] = aktionSaeubern(r.aktionen[id], gesehen);
+  for (const art of Object.keys(RECHT)) {
+    const e = obj(obj(r.recht)[art]);
+    if (!Array.isArray(e.bausteine)) continue;
+    const bausteine = bausteineSaeubern(e.bausteine, { arten: OHNE_UHR, max: 80 });
+    if (JSON.stringify(bausteine) !== JSON.stringify(bausteineSaeubern(RECHT[art].bausteine, { arten: OHNE_UHR, max: 80 }))) aus.recht[art] = { bausteine };
+  }
+  const inBausteinen = bausteinTexte(aus, true);
+  const bewegt = [...BEWEGLICH, ...aus.eigene.map(e => e.id)], abschnitte = new Map(abschnitteVon(aus).map(a => [a.id, a]));
 
   for (const sp of SPRACHEN) {
     const basis = flach(TEXTE[sp]), ziel = {};
     for (const [p, w] of Object.entries(obj(obj(r.texte)[sp]))) {
+      if (p.startsWith('b.')) {                        // Uebersetzung eines Bausteins
+        const b = sp !== 'de' && inBausteinen.get(p);
+        if (b && String(w ?? '').trim()) ziel[p] = textSauber(w, Math.round(b.max * 1.5));
+        continue;
+      }
+      if (/^aktion\.(titel|text|knopf)$/.test(p)) continue;   // gab es bis Dezember 2026
       if (!(p in basis)) { abgelehnt.push(`Unbekannte Textstelle „${p}“.`); continue; }
       const t = ohneSteuer(String(w ?? '').replace(/\r\n?/g, '\n')).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').slice(0, maxLaenge(gebaut[p]));
       // Leerzeichen am Rand sind bei zusammengesetzten Saetzen Absicht.
@@ -231,6 +311,15 @@ export function saeubern(roh, TEXTE) {
       if (wort !== basis[p]) ziel[p] = wort;
     }
     if (Object.keys(ziel).length) aus.texte[sp] = ziel;
+  }
+  for (const sp of ['en', 'es']) {
+    const z = {};
+    for (const [p, h] of Object.entries(obj(obj(r.basis)[sp]))) {
+      if (!/^!?[a-z0-9]{6}$/.test(h)) continue;
+      const hat = (aus.texte[sp] || {})[p] !== undefined;
+      if (inBausteinen.has(p) ? hat : p in gebaut && (hat || (aus.texte.de || {})[p] !== undefined)) z[p] = h;
+    }
+    if (Object.keys(z).length) aus.basis[sp] = z;
   }
 
   for (const [k, v] of Object.entries(obj(r.werte))) {
@@ -257,17 +346,17 @@ export function saeubern(roh, TEXTE) {
 
   const ab = obj(r.abschnitte);
   if (Array.isArray(ab.reihenfolge)) {
-    const reihe = [...new Set(ab.reihenfolge.filter(id => BEWEGLICH.includes(id)))];
-    for (const id of BEWEGLICH) if (!reihe.includes(id)) reihe.push(id);
-    if (reihe.join() !== BEWEGLICH.join()) aus.abschnitte.reihenfolge = reihe;
+    const reihe = [...new Set(ab.reihenfolge.filter(id => bewegt.includes(id)))];
+    for (const id of bewegt) if (!reihe.includes(id)) reihe.push(id);
+    if (reihe.join() !== bewegt.join()) aus.abschnitte.reihenfolge = reihe;
   }
   if (Array.isArray(ab.aus)) {
-    const weg = [...new Set(ab.aus)].filter(id => NACH_ABSCHNITT.has(id) && !NACH_ABSCHNITT.get(id).fest);
+    const weg = [...new Set(ab.aus)].filter(id => abschnitte.has(id) && !abschnitte.get(id).fest);
     if (weg.length) aus.abschnitte.aus = weg;
   }
 
   for (const [id, v] of Object.entries(obj(r.grund))) {
-    const a = NACH_ABSCHNITT.get(id);
+    const a = abschnitte.get(id);
     if (!a || a.oben) continue;
     const e = obj(v), z = {};
     for (const seite of ['oben', 'unten']) if (e[seite] != null) { const n = zahl(e[seite], 0, ABSTAND_MAX); if (n !== null && n !== a.rem * 16) z[seite] = n; }
@@ -285,28 +374,12 @@ export function saeubern(roh, TEXTE) {
   }
   for (const l of LINKS) { const w = linkSauber(obj(r.links)[l.id]); if (w && w !== l.standard) aus.links[l.id] = w; }
 
-  const ak = obj(r.aktion);
-  if (Object.keys(ak).length) {
-    const z = {
-      an: ak.an === true, art: AKTION_ARTEN.some(a => a.wert === ak.art) ? ak.art : 'fenster',
-      von: TAG.test(ak.von || '') ? ak.von : '', bis: TAG.test(ak.bis || '') ? ak.bis : '',
-      ziel: linkSauber(ak.ziel) || '#demo', bild: BILDPFAD.test(ak.bild || '') ? ak.bild : '',
-    };
-    if (JSON.stringify(z) !== JSON.stringify(AKTION_STANDARD)) aus.aktion = z;
-  }
-
   for (const k of Object.keys(aus)) if (!Object.keys(aus[k]).length) delete aus[k];
   return { stand: aus, abgelehnt };
 }
 
 export const istLeer = s => !s || !Object.keys(s).length;
 
-// Gilt die Aktion heute? (Tag in Berlin)
-export function aktionLaeuft(aktion, heute) {
-  if (!aktion || !aktion.an) return false;
-  return (!aktion.von || aktion.von <= heute) && (!aktion.bis || heute <= aktion.bis);
-}
-export const heuteBerlin = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
 
 // ─── CSS ─────────────────────────────────────────────────────────────
 const LAGE = { links: 'left', mitte: 'center', rechts: 'right' };
@@ -361,8 +434,9 @@ export function gestaltungCss(s, { entwurf = false } = {}) {
   if (w['start.schleier']) r.push(`.hero-photo::before{content:"";position:absolute;inset:0;z-index:1;background:rgba(10,15,20,${w['start.schleier'] / 100})}`);
 
   // Abschnitte: Reihenfolge, Abstand, Hintergrund
+  if (s.eigene || s.aktionen) r.push(BAUSTEIN_CSS);
   const luft = f('abstand.abschnitte'), g = s.grund || {};
-  for (const a of ABSCHNITTE) {
+  for (const a of abschnitteVon(s)) {
     if (a.oben) continue;
     const e = g[a.id] || {}, z = [];
     for (const [seite, css] of [['oben', 'padding-top'], ['unten', 'padding-bottom']]) {
@@ -441,13 +515,27 @@ export function unterschiede(alt, neu, TEXTE) {
   const wa = a.werte || {}, wb = b.werte || {};
   for (const s of SCHRAUBEN) if (String(wa[s.k] ?? s.standard) !== String(wb[s.k] ?? s.standard)) z.push(`${s.titel}: ${wertText(s.k, wb[s.k])}`);
   for (const p of new Set([...Object.keys(a.stellen || {}), ...Object.keys(b.stellen || {})])) if (JSON.stringify((a.stellen || {})[p]) !== JSON.stringify((b.stellen || {})[p])) z.push(`Darstellung „${stelleName(p).name}“ (${stelleName(p).gruppe})`);
-  if (JSON.stringify((a.abschnitte || {}).reihenfolge) !== JSON.stringify((b.abschnitte || {}).reihenfolge)) z.push('Reihenfolge der Abschnitte');
+  const reihe = (s, o) => reihenfolgeVon(s).filter(id => reihenfolgeVon(o).includes(id)).join();      // nur, was es vorher und nachher gibt
+  if (reihe(a, b) !== reihe(b, a)) z.push('Reihenfolge der Abschnitte');
   const oa = (a.abschnitte || {}).aus || [], ob = (b.abschnitte || {}).aus || [];
-  for (const x of ABSCHNITTE) if (oa.includes(x.id) !== ob.includes(x.id)) z.push(`Abschnitt „${x.titel}“ ${ob.includes(x.id) ? 'ausgeblendet' : 'eingeblendet'}`);
-  for (const x of ABSCHNITTE) if (JSON.stringify((a.grund || {})[x.id]) !== JSON.stringify((b.grund || {})[x.id])) z.push(`Hintergrund oder Abstand „${x.titel}“`);
+  const ea = new Map((a.eigene || []).map(e => [e.id, e])), eb = new Map((b.eigene || []).map(e => [e.id, e]));
+  for (const [id, e] of eb) if (!ea.has(id)) z.push(`Neuer Abschnitt „${e.name}“`); else if (JSON.stringify(ea.get(id)) !== JSON.stringify(e)) z.push(`Abschnitt „${e.name}“ geändert`);
+  for (const [id, e] of ea) if (!eb.has(id)) z.push(`Abschnitt „${e.name}“ entfernt`);
+  const alle = abschnitteVon(b);
+  for (const x of alle) if (oa.includes(x.id) !== ob.includes(x.id)) z.push(`Abschnitt „${x.titel}“ ${ob.includes(x.id) ? 'ausgeblendet' : 'eingeblendet'}`);
+  for (const x of alle) if (JSON.stringify((a.grund || {})[x.id]) !== JSON.stringify((b.grund || {})[x.id])) z.push(`Hintergrund oder Abstand „${x.titel}“`);
   for (const x of BILDER) if ((a.bilder || {})[x.slot] !== (b.bilder || {})[x.slot]) z.push(`Bild „${x.titel}“`);
   for (const x of LINKS) if ((a.links || {})[x.id] !== (b.links || {})[x.id]) z.push(`Link „${x.titel}“`);
-  if (JSON.stringify(a.aktion) !== JSON.stringify(b.aktion)) z.push(`Aktion ${b.aktion && b.aktion.an ? 'eingeschaltet' : 'ausgeschaltet'}`);
+  for (const { id, name } of ANLAESSE) {
+    const x = (a.aktionen || {})[id], y = (b.aktionen || {})[id];
+    if (JSON.stringify(x) !== JSON.stringify(y)) z.push(`Aktion ${name} ${!!(x && x.an) !== !!(y && y.an) ? (y && y.an ? 'eingeschaltet' : 'ausgeschaltet') : 'geändert'}`);
+  }
+  for (const art of Object.keys(RECHT)) if (JSON.stringify((a.recht || {})[art]) !== JSON.stringify((b.recht || {})[art])) z.push(`${RECHT[art].titel} ${(b.recht || {})[art] ? 'geändert' : 'wie gebaut'}`);
+  const vorher = bausteinTexte(a), nachher = bausteinTexte(b);
+  for (const [sp, name] of [['en', 'Englisch'], ['es', 'Spanisch']]) {
+    const x = (a.texte || {})[sp] || {}, y = (b.texte || {})[sp] || {}, n = [...new Set([...Object.keys(x), ...Object.keys(y)])].filter(p => x[p] !== y[p] && (!p.startsWith('b.') || (vorher.has(p) && nachher.has(p)))).length;
+    if (n) z.push(`${name}: ${n} ${n === 1 ? 'Text' : 'Texte'}`);
+  }
   return z;
 }
 
@@ -473,7 +561,10 @@ export async function standSchreiben(db, neu, wunsch = '') {
   const zeit = new Date().toISOString();
   if (JSON.stringify(alt) === JSON.stringify(neu)) return { geaendert: false };
   verlauf.unshift({ zeit, wunsch: String(wunsch).slice(0, 200), stand: alt });
-  await db.batch([setzen(db, 'gestaltung', neu, zeit), setzen(db, 'gestaltung.verlauf', verlauf.slice(0, MAX_VERLAUF), zeit)]);
+  // Eine Zeile der Datenbank fasst 2 MB – bei grossen Staenden bleiben weniger im Verlauf.
+  verlauf.length = Math.min(verlauf.length, MAX_VERLAUF);
+  while (verlauf.length > 1 && JSON.stringify(verlauf).length > 700e3) verlauf.pop();
+  await db.batch([setzen(db, 'gestaltung', neu, zeit), setzen(db, 'gestaltung.verlauf', verlauf, zeit)]);
   return { geaendert: true, version: zeit };
 }
 export async function standZurueck(db) {

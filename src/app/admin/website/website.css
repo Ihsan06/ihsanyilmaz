@@ -26,12 +26,15 @@
 .gst-wahl { display:flex; flex-wrap:wrap; gap:3px; padding:3px; border-radius:10px; background:var(--surface-2); }
 .gst-wahl.schmal { display:inline-flex; flex-wrap:nowrap; }
 .gst-wahl button { flex:1 1 auto; min-height:29px; padding:5px 10px; border:0; border-radius:7px; background:none; color:var(--fg-muted); font-size:.8rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
-.gst-wahl button[aria-checked="true"] { background:var(--surface); color:var(--accent); box-shadow:0 1px 3px rgba(7,26,43,.16); }
+.gst-wahl button[aria-checked="true"], .gst-bereiche button[aria-selected="true"] { background:var(--surface); color:var(--accent); box-shadow:0 1px 3px rgba(7,26,43,.16); }
 
 .gst-reiter { display:flex; border-bottom:1px solid var(--border); overflow-x:auto; scrollbar-width:none; }
 .gst-reiter button { flex:1 0 auto; padding:13px 9px 11px; border:0; border-bottom:2px solid transparent; background:none; color:var(--fg-muted); font-size:.84rem; font-weight:600; cursor:pointer; }
 .gst-reiter button[aria-selected="true"] { color:var(--accent); border-color:var(--accent); }
 .gst-reiter i { display:inline-block; width:7px; height:7px; margin-left:5px; border-radius:50%; background:#1d8a52; vertical-align:middle; }
+.gst-bereiche { margin:10px 12px 0; } .gst-bereiche button { min-height:34px; font-size:.87rem; } .gst-bereiche + .gst-inhalt { margin-top:10px; border-top:1px solid var(--border); }
+.gst-bereiche i { width:7px; height:7px; margin-left:6px; border-radius:50%; background:#1d8a52; }
+.gst-reiter { padding:0 6px; }
 .gst-inhalt { flex:1; min-height:0; overflow-y:auto; padding:16px; overscroll-behavior:contain; }
 .gst-inhalt:has(> .gst-chat-huelle:not([hidden])) { padding:0; overflow:hidden; }
 
@@ -69,7 +72,7 @@ textarea.gst-feld { resize:vertical; field-sizing:content; min-height:38px; max-
 .gst-reihe { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0 0 12px; }
 .gst-reihe.unten { justify-content:flex-end; margin:16px 0 0; }
 .gst-reihe.gst-fuss { position:sticky; bottom:-16px; margin:14px -16px -16px; padding:12px 16px; background:var(--surface); border-top:1px solid var(--border); }
-.gst-zwei { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.gst-zwei { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; } .gst-zwei .gst-feld { min-width:0; }
 .gst-kasten { display:grid; gap:9px; margin-bottom:12px; padding:13px; border:1px solid var(--border); border-radius:11px; }
 .gst-kasten .gst-block, .gst-kasten .gst-zeile, .gst-kasten .gst-kopf, .gst-kasten .gst-reihe { margin:0; }
 .gst-haken { display:flex; align-items:center; gap:8px; font-size:.84rem; color:var(--fg-muted); }
@@ -77,7 +80,7 @@ textarea.gst-feld { resize:vertical; field-sizing:content; min-height:38px; max-
 .gst-gruppe summary { display:flex; align-items:center; gap:8px; padding:12px 2px; font-size:.9rem; font-weight:700; color:var(--fg); cursor:pointer; list-style:none; }
 .gst-gruppe summary::-webkit-details-marker { display:none; }
 .gst-gruppe summary::after { content:"+"; margin-left:auto; color:var(--fg-subtle); font-weight:400; font-size:1.1rem; }
-.gst-gruppe[open] summary::after { content:"–"; }
+.gst-gruppe[open] > summary::after { content:"–"; }
 .gst-gruppe summary em, .gst-abschnitte em { font-style:normal; font-size:.74rem; font-weight:600; color:var(--accent); }
 
 .gst-vorlagen { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:18px; }
@@ -148,6 +151,37 @@ textarea.gst-feld { resize:vertical; field-sizing:content; min-height:38px; max-
 .gst-buehne canvas { display:block; max-width:100%; max-height:60vh; cursor:grab; touch-action:none; border-radius:4px; } .gst-buehne canvas:active { cursor:grabbing; }
 .gst-mini { display:grid; grid-template-columns:1fr auto; gap:2px 8px; margin-bottom:11px; font-size:.81rem; font-weight:600; color:var(--fg-muted); } .gst-mini input { grid-column:1/-1; width:100%; accent-color:var(--accent); } .gst-mini b { grid-column:2; grid-row:1; color:var(--fg); }
 .gst-verlauf { list-style:none; margin:0; padding:0; } .gst-verlauf li { display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid var(--border); font-size:.84rem; } .gst-verlauf div { flex:1; min-width:0; } .gst-verlauf span { display:block; color:var(--fg-subtle); overflow-wrap:anywhere; }
+
+/* Baukasten */
+.gst-abstand { margin-top:14px; } .gst-unten { margin-bottom:14px; } .gst-ganz { width:100%; margin-bottom:12px; } .gst-suche { margin:10px 0; }
+textarea.gst-feld.gst-hoch { min-height:96px; }
+.gst-anlaesse li { padding-block:3px; } .gst-anlaesse .gst-name { display:flex; align-items:baseline; justify-content:space-between; gap:10px; } .gst-anlaesse .gst-name small { white-space:nowrap; }
+.gst-abschnitte li.gewaehlt { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); } .gst-name small.gut { color:#1d8a52; font-weight:600; }
+.gst-gruppe summary small { font-weight:400; font-size:.8rem; color:var(--fg-subtle); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.gst-gruppe > :last-child:not(summary) { margin-bottom:16px; }
+.gst-bausteine { list-style:none; margin:0 0 10px; padding:0; display:grid; gap:6px; }
+.gst-bausteine > li { border:1px solid var(--border); border-radius:10px; min-width:0; } .gst-bausteine > li.offen { border-color:var(--accent); }
+.gst-bkopf { display:flex; align-items:center; gap:1px; padding:5px 6px 5px 12px; }
+.gst-bkopf .gst-name { display:flex; align-items:center; gap:9px; } .gst-bkopf .gst-name > span { min-width:0; } .gst-bkopf .gst-name small { white-space:nowrap; } .gst-bkopf .gst-daumen { width:40px; height:30px; }
+.gst-bfelder { padding:12px 12px 4px; border-top:1px solid var(--border); } .gst-bfelder .gst-gruppe summary { padding:9px 0; font-size:.83rem; }
+.gst-textzeug { display:flex; gap:4px; margin-top:5px; } .gst-textzeug button { display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border:1px solid var(--border); border-radius:7px; background:none; color:var(--fg-muted); font-size:.77rem; font-weight:600; cursor:pointer; } .gst-textzeug button:hover { color:var(--accent); border-color:var(--accent); }
+.gst-block .gst-kasten { margin-top:8px; } .gst-reihe.eng { flex-wrap:nowrap; gap:6px; margin-bottom:9px; }
+.gst-kacheln button.ab { grid-column:1/-1; text-align:center; color:var(--fg-muted); padding:8px; }
+
+/* Sprache */
+.gst-sprachgruppe { border-top:1px solid var(--border); }
+.gst-sprachgruppe > button { display:flex; align-items:center; gap:8px; width:100%; padding:12px 2px; border:0; background:none; text-align:left; font-size:.9rem; font-weight:700; color:var(--fg); cursor:pointer; } .gst-sprachgruppe > button:disabled { cursor:default; }
+.gst-sprachgruppe > button::after { content:"+"; margin-left:auto; color:var(--fg-subtle); font-weight:400; font-size:1.1rem; } .gst-sprachgruppe > button[aria-expanded="true"]::after { content:"–"; } .gst-sprachgruppe > button:disabled::after { content:""; }
+.gst-sprachgruppe em, .gst-uebersetzung em { font-style:normal; font-size:.74rem; font-weight:600; color:var(--accent); } .gst-uebersetzung em.warnt, .gst-sprachgruppe > button em { color:#9A5B00; }
+.gst-uebersetzung { margin:0 -8px 6px; padding:6px 8px; border-radius:10px; } .gst-uebersetzung.gewaehlt { background:var(--accent-soft); }
+.gst-original { display:block; width:100%; margin-bottom:5px; padding:0; border:0; background:none; text-align:left; font-size:.83rem; line-height:1.4; color:var(--fg-muted); white-space:pre-line; overflow-wrap:anywhere; cursor:pointer; } .gst-original:hover { color:var(--accent); } .gst-original small { display:block; font-size:.71rem; font-weight:600; color:var(--fg-subtle); }
+.gst-uebersetzung .gst-reihe { margin:4px 0 0; min-height:16px; } .gst-uebersetzung .gst-reihe button { display:inline-flex; align-items:center; gap:4px; padding:2px 4px; border:0; background:none; color:var(--accent); font-size:.77rem; font-weight:600; cursor:pointer; } .gst-uebersetzung .gst-reihe button:disabled { opacity:.5; }
+
+/* Neue Seite */
+.gst-schritte { list-style:none; display:flex; gap:8px; margin:0 0 18px; padding:0; } .gst-schritte li { flex:1; display:flex; align-items:center; gap:8px; padding-bottom:9px; border-bottom:2px solid var(--border); font-size:.84rem; font-weight:600; color:var(--fg-subtle); }
+.gst-schritte b { display:grid; place-items:center; width:21px; height:21px; border-radius:50%; background:var(--surface-2); font-size:.75rem; } .gst-schritte li.fertig, .gst-schritte li[aria-current] { border-color:var(--accent); color:var(--accent); } .gst-schritte li[aria-current] b, .gst-schritte li.fertig b { background:var(--accent); color:#fff; }
+.gst-auswahl { display:grid; gap:9px; } .gst-auswahl button { display:grid; grid-template-columns:auto 1fr; gap:2px 13px; align-items:center; padding:14px 16px; border:1px solid var(--border); border-radius:12px; background:none; text-align:left; color:var(--fg); cursor:pointer; } .gst-auswahl button:hover:not(:disabled) { border-color:var(--accent); } .gst-auswahl button:disabled { opacity:.6; }
+.gst-auswahl svg { grid-row:1/3; color:var(--accent); } .gst-auswahl span { font-size:.82rem; color:var(--fg-subtle); }
 
 @media (max-width:1180px) {
   .gst, .gst.gross { grid-template-columns:1fr; grid-template-rows:minmax(300px,54dvh) minmax(420px,auto); height:auto; }
