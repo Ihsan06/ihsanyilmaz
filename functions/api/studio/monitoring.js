@@ -1,6 +1,6 @@
 // /api/studio/monitoring – die Zahlen zur eigenen Seite.
 //
-// Vier Quellen, jede fuer sich abgesichert: faellt eine aus, fehlt nur ihr
+// Fuenf Quellen, jede fuer sich abgesichert: faellt eine aus, fehlt nur ihr
 // Block, der Rest steht trotzdem da. Genau das war beim Vorgaenger der Punkt –
 // eine fehlende Analytics-Kennung darf nicht die ganze Seite leer lassen.
 //
@@ -8,10 +8,13 @@
 //   Besucher   Cloudflare Web Analytics ueber die GraphQL-Schnittstelle
 //   Instagram  Tabelle "studio_instagram" – der Follower-Verlauf
 //   Speicher   Tabelle "studio_bilder" – wie voll der Bildspeicher ist
+//   KI         gezaehlte Aufrufe und Kosten (functions/_lib/ki-verbrauch.js)
 //
 // Diese Datei kam urspruenglich aus dem Autohaus-Baukasten und fragte dort
 // "studio_eingaenge" ab – eine Tabelle, die hier nie beschrieben wird und
 // deshalb immer leer war. Das Kontaktformular schreibt nach "anfragen".
+
+import { verbrauchLesen } from '../../_lib/ki-verbrauch.js';
 
 const KOPF = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -74,12 +77,13 @@ export async function onRequestGet({ env, request }) {
   const davorBis = new Date(von.getTime() - 1);
   const davorVon = new Date(davorBis.getTime() - (bis - von));
 
-  const [anfragen, besucher, instagram, speicher, davor] = await Promise.all([
+  const [anfragen, besucher, instagram, speicher, davor, ki] = await Promise.all([
     anfrageZahlen(env, von, bis).catch(fehlerAls('Anfragen')),
     besucherZahlen(env, besucherVon, bis).catch(fehlerAls('Besucher')),
     instagramVerlauf(env, von, bis).catch(fehlerAls('Instagram')),
     speicherStand(env).catch(fehlerAls('Speicher')),
-    vergleich(env, davorVon, davorBis).catch(() => null)
+    vergleich(env, davorVon, davorBis).catch(() => null),
+    verbrauchLesen(env.DB, { von: alles ? '' : tagText(von), bis: tagText(bis) }).catch(fehlerAls('KI-Verbrauch'))
   ]);
 
   return antwort({
@@ -87,7 +91,7 @@ export async function onRequestGet({ env, request }) {
     tage,
     von: von.toISOString(),
     bis: bis.toISOString(),
-    anfragen, besucher, instagram, speicher, davor
+    anfragen, besucher, instagram, speicher, davor, ki
   });
 }
 

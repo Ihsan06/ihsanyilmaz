@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChartNoAxesColumn, Camera, Inbox, Euro, Images } from "lucide-react";
 import AdminShell, { api, euro, datum } from "@/components/admin/AdminShell";
+import { geld, type KiVerbrauch } from "@/components/admin/KiVerbrauch";
 
 // Die Uebersicht nach dem Muster der Autohaus-Demo: Abschnitte mit
 // Ueberschrift und Weg weiter, darunter Kacheln im Monitoring-Stil.
@@ -17,6 +18,7 @@ type Kurz = {
   besucher?: { ok?: boolean; besuche: number; aufrufe: number; proTag: { tag: string; besuche: number; aufrufe: number }[] };
   anfragen?: { ok?: boolean; gesamt: number; offen: number };
   instagram?: { ok?: boolean; follower: number | null; beitraege: number | null; zuwachs: number | null };
+  ki?: KiVerbrauch;
   speicher?: { ok?: boolean; bilder: number; bytes: number; anteil: number };
   davor?: { besuche: number | null; aufrufe: number | null; anfragen: number | null } | null;
 };
@@ -227,6 +229,9 @@ export default function AdminUebersicht() {
           <Kachel titel="Anfrage je Besuch" href="/admin/monitoring"
                   wert={quote == null ? "—" : quote.toFixed(1).replace(".", ",") + " %"}
                   unter="grober Richtwert" />
+          <Kachel titel="KI-Kosten" href="/admin/monitoring#ki"
+                  wert={kurz?.ki?.ok ? geld(kurz.ki.zeitraum.kosten, kurz.ki.waehrung) : "—"}
+                  unter="letzte 30 Tage" />
         </div>
         {b?.ok && kurz && (
           <div className="mon-block !mb-0">

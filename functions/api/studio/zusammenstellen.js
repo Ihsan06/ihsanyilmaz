@@ -17,6 +17,8 @@
 // eigentliche Punkt. Ein Baukastentext weiss nicht, dass auf Bild 3 jemand
 // eine Bremsscheibe in der Hand haelt; dieser hier schon.
 
+import { verbrauchMerken, kostenCent } from '../../_lib/ki-verbrauch.js';
+
 const KOPF = {
   'Content-Type': 'application/json; charset=utf-8',
   'Cache-Control': 'no-store, private'
@@ -129,7 +131,7 @@ export async function onRequestPost({ env, request, waitUntil }) {
     // das Modell schreibt. Vorher lief er hinterher und legte eine
     // Datenbankrunde auf den Weg, auf den ohnehin schon gewartet wurde.
     const [{ plan, verbrauch }, schluss] = await Promise.all([
-      fragen(env.ANTHROPIC_API_KEY, anweisung(vorrat, (k && k.titel) || thema, machart)),
+      fragen(env, anweisung(vorrat, (k && k.titel) || thema, machart)),
       schlussHolen(db)
     ]);
 
@@ -368,7 +370,7 @@ async function fuerFahrzeug(env, v, bilder, machart) {
   }
   inhalt.push({ type: 'text', text: fahrzeugAuftrag(v, machart, wege.length) });
 
-  const { plan, verbrauch } = await fragen(env.ANTHROPIC_API_KEY, inhalt);
+  const { plan, verbrauch } = await fragen(env, inhalt);
   // Auch hier der gespeicherte Schluss – vorher stand an dieser Stelle eine
   // fest eingetragene Telefonnummer.
   const schluss = env.DB ? await schlussHolen(env.DB) : { nummer: SCHLUSS };
@@ -547,12 +549,12 @@ async function alsDaten(u) {
   return { type: 'base64', media_type: /^image\//.test(typ) ? typ : 'image/jpeg', data: btoa(roh) };
 }
 
-async function fragen(schluessel, inhalt) {
+async function fragen(env, inhalt) {
   const a = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      'x-api-key': schluessel,
+      'x-api-key': env.ANTHROPIC_API_KEY,
       'anthropic-version': '2023-06-01'
     },
     body: JSON.stringify({
@@ -568,11 +570,9 @@ async function fragen(schluessel, inhalt) {
   if (!d) throw new Error(`Antwort war kein JSON (Status ${a.status}): ${roh.slice(0, 120)}`);
   if (!a.ok) throw new Error((d.error && d.error.message) || `Modell antwortete mit ${a.status}.`);
 
-  // Was der Klick gekostet hat. Die Preise stehen hier fest, weil die API sie
-  // nicht mitschickt – wenn sie sich aendern, aendert sich die Zahl hier.
-  const u = d.usage || {};
-  const verbrauch = Math.round(
-    (((u.input_tokens || 0) * 3 + (u.output_tokens || 0) * 15) / 1e6) * 100 * 10) / 10;
+  // Was der Klick gekostet hat (Preise: _lib/ki-verbrauch.js).
+  await verbrauchMerken(env.DB, 'beitrag', d, MODELL);
+  const verbrauch = Math.round(kostenCent(d, MODELL) * 10) / 10;
 
   const text = (d.content || []).filter(t => t.type === 'text').map(t => t.text).join('');
   const anfang = text.indexOf('{');

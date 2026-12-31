@@ -7,6 +7,7 @@
 // Raw HTTP statt SDK: Pages Functions werden ohne Bundler deployt, ein
 // npm-Paket steht hier nicht zur Verfügung.
 import { json, nurAngemeldet } from '../../_lib/auth.js';
+import { verbrauchMerken } from '../../_lib/ki-verbrauch.js';
 
 const SCHEMA = {
   type: 'object',
@@ -76,6 +77,7 @@ export const onRequestPost = nurAngemeldet(async ({ request, env }) => {
   if (!r.ok) {
     return json({ ok: false, error: `Anthropic meldet: ${d?.error?.message || `HTTP ${r.status}`}` }, 502);
   }
+  await verbrauchMerken(env.DB, 'beitrag', d);
   // Erst den Stop-Grund prüfen — bei einer Ablehnung ist content leer.
   if (d.stop_reason === 'refusal') {
     return json({ ok: false, error: 'Der Vorschlag wurde abgelehnt — bitte das Thema anders formulieren.' }, 502);

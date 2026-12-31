@@ -19,6 +19,8 @@
 // Braucht das Secret ANTHROPIC_API_KEY. Ohne es antwortet der Endpunkt mit
 // einer klaren Meldung statt mit einem Fehler.
 
+import { verbrauchMerken } from '../../_lib/ki-verbrauch.js';
+
 const KOPF = {
   'Content-Type': 'application/json; charset=utf-8',
   'Cache-Control': 'no-store, private'
@@ -40,7 +42,7 @@ export async function onRequestPost({ env, request }) {
     const { bilder, angaben, auftrag } = await sammeln(d, request);
     if (!bilder.length) return antwort({ ok: false, fehler: 'Keine Bilder zum Ansehen.' }, 400);
 
-    const plan = await fragen(env.ANTHROPIC_API_KEY, bilder, angaben, auftrag);
+    const plan = await fragen(env, bilder, angaben, auftrag);
     return antwort({ ok: true, plan, angesehen: bilder.length });
   } catch (err) {
     console.error('Planen:', err);
@@ -148,7 +150,7 @@ async function alsDaten(u) {
   return { type: 'base64', media_type: /^image\//.test(typ) ? typ : 'image/jpeg', data: btoa(roh) };
 }
 
-async function fragen(schluessel, bilder, angaben, auftrag) {
+async function fragen(env, bilder, angaben, auftrag) {
   const inhalt = [];
   for (let i = 0; i < bilder.length; i++) {
     let quelle;
@@ -163,7 +165,7 @@ async function fragen(schluessel, bilder, angaben, auftrag) {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      'x-api-key': schluessel,
+      'x-api-key': env.ANTHROPIC_API_KEY,
       'anthropic-version': '2023-06-01'
     },
     body: JSON.stringify({
@@ -186,6 +188,7 @@ async function fragen(schluessel, bilder, angaben, auftrag) {
   if (!a.ok) {
     throw new Error((d.error && d.error.message) || `Modell antwortete mit ${a.status}.`);
   }
+  await verbrauchMerken(env.DB, 'beitrag', d, MODELL);
 
   const text = (d.content || []).filter(t => t.type === 'text').map(t => t.text).join('');
   // Das Modell soll nur JSON liefern – falls doch etwas drumherum steht,

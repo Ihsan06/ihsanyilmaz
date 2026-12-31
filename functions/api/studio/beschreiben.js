@@ -16,6 +16,7 @@
 // spaeteren Modell weit mehr als "werkstatt".
 
 import { alle } from './kategorien.js';
+import { verbrauchMerken } from '../../_lib/ki-verbrauch.js';
 
 const KOPF = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -120,7 +121,7 @@ export async function beschreibeBilder(env, basis, schluessel) {
   for (const s of schluessel) {
     try {
       const bild = await alsDaten(env, s, basis);
-      const plan = await fragen(env.ANTHROPIC_API_KEY, bild, auftrag);
+      const plan = await fragen(env, bild, auftrag);
       // Erfindet das Modell eine Kategorie, bleibt das Bild lieber unsortiert
       // als in einer Schublade, die es nicht gibt.
       if (plan.motiv && !erlaubt.has(plan.motiv)) plan.motiv = null;
@@ -165,12 +166,12 @@ async function alsDaten(env, schluessel, basis) {
   return { type: 'base64', media_type: /^image\//.test(typ) ? typ : 'image/jpeg', data: btoa(roh) };
 }
 
-async function fragen(schluessel, bild, auftrag) {
+async function fragen(env, bild, auftrag) {
   const a = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      'x-api-key': schluessel,
+      'x-api-key': env.ANTHROPIC_API_KEY,
       'anthropic-version': '2023-06-01'
     },
     body: JSON.stringify({
@@ -187,6 +188,7 @@ async function fragen(schluessel, bild, auftrag) {
   try { d = JSON.parse(roh); } catch { /* siehe unten */ }
   if (!d) throw new Error(`Modell antwortete kein JSON (${a.status}): ${roh.slice(0, 120)}`);
   if (!a.ok) throw new Error((d.error && d.error.message) || `Status ${a.status}`);
+  await verbrauchMerken(env.DB, 'bilder', d, MODELL);
 
   const text = (d.content || []).filter(t => t.type === 'text').map(t => t.text).join('');
   const anfang = text.indexOf('{');

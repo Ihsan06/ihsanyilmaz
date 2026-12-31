@@ -20,7 +20,7 @@ export const onRequestPost = nurAngemeldet(async ({ request, env }) => {
   let a;
   try {
     a = await fragen(env, {
-      system: SYSTEM, schema: SCHEMA, effort: 'low',
+      system: SYSTEM, schema: SCHEMA, effort: 'low', zweck: 'sprache',
       messages: [{ role: 'user', content: JSON.stringify(stellen.map(([pfad, neu]) => ({ pfad, stelle: Object.values(stelleName(pfad)).join(', '), deutsch_neu: neu, deutsch_bisher: de[pfad], englisch_bisher: en[pfad], spanisch_bisher: es[pfad] })), null, 1) }],
     });
   } catch (err) { return json({ ok: false, error: err.message }, 502); }

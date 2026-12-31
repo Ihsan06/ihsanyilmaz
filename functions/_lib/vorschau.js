@@ -13,6 +13,7 @@
 
 import { fahrzeugAnzeige, NICHT_ALS_TITEL } from './fahrzeugpool.js';
 import { SYMBOLE } from './steckbrief.js';
+import { verbrauchMerken } from './ki-verbrauch.js';
 
 export const LAUFZEIT_TAGE = 30;
 export const MODELL = 'claude-opus-5';
@@ -131,6 +132,7 @@ export async function texteSchreiben(env, f) {
   });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`Anthropic meldet: ${d?.error?.message || `HTTP ${r.status}`}`);
+  await verbrauchMerken(env.DB, 'demo', d, MODELL);
   if (d.stop_reason === 'refusal') throw new Error('Claude hat die Anfrage abgelehnt.');
   const text = (d.content || []).find(b => b.type === 'text')?.text;
   const t = JSON.parse(text);

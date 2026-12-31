@@ -622,6 +622,21 @@ html, body {
 .mon-balken-spalte:hover .mon-balken-blase { display:block; }
 .mon-balken-tag { font-size:.64rem; color:var(--fg-subtle); white-space:nowrap; }
 
+/* KI-Verbrauch: drei Betraege oben, darunter Zwecke und Tage. */
+.mon-ki-oben { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:22px; }
+.mon-ki-oben div { padding:14px 16px; border-radius:11px; background:var(--mon-off); }
+.mon-ki-oben span, .mon-ki h3 { display:block; margin:0 0 4px; font-size:.74rem; font-weight:600; text-transform:uppercase; letter-spacing:.05em; color:var(--fg-subtle); }
+.mon-ki-oben b { display:block; font-size:1.35rem; line-height:1.2; color:var(--fg); font-variant-numeric:tabular-nums; }
+.mon-ki-oben small, .mon-ki .mon-liste small { font-size:.78rem; font-weight:400; color:var(--fg-subtle); }
+.mon-ki .mon-liste small { margin-left:8px; } .mon-ki .mon-zwei { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+.mon-ki .mon-balken-blase { padding:9px 12px; text-align:left; font-weight:400; line-height:1.5; }
+.mon-ki .mon-balken-blase b { display:block; font-size:.86rem; } .mon-ki .mon-balken-blase i { display:flex; justify-content:space-between; gap:18px; font-style:normal; opacity:.85; }
+.mon-ki .mon-balken-spalte:first-child .mon-balken-blase { left:0; transform:none; } .mon-ki .mon-balken-spalte:last-child:not(:first-child) .mon-balken-blase { left:auto; right:0; transform:none; }
+.mon-ki .mon-balken-spalte:focus-visible .mon-balken-blase, .mon-ki .mon-balken-spalte:focus .mon-balken-blase { display:block; }
+.mon-ki .mon-balken { overflow:visible; padding-top:12px; } .mon-ki .mon-balken-spalte { flex:1 1 0; min-width:0; outline:none; }
+@media (max-width: 820px) { .mon-ki .mon-zwei { grid-template-columns:minmax(0,1fr); } }
+@media (max-width: 640px) { .mon-ki-oben { grid-template-columns:1fr; gap:8px; } .mon-ki .mon-balken { gap:3px; } .mon-ki .mon-balken-tag { font-size:.56rem; } }
+
 .mon-liste { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; }
 .mon-liste li { display:flex; justify-content:space-between; align-items:baseline; gap:16px; padding:8px 0; border-bottom:1px solid var(--border); font-size:.88rem; }
 .mon-liste li:last-child { border-bottom:0; }

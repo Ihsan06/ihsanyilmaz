@@ -19,6 +19,7 @@
 // fallen weg. Dann steht hier ein Knopf statt einer Datenbankwanderung.
 
 import { alle } from './kategorien.js';
+import { verbrauchMerken } from '../../_lib/ki-verbrauch.js';
 
 const KOPF = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -79,7 +80,7 @@ export async function onRequestPost({ env, request }) {
                        offen: await zaehlen(db, gueltig) });
     }
 
-    const zuordnung = await fragen(env.ANTHROPIC_API_KEY, offene, themen);
+    const zuordnung = await fragen(env, offene, themen);
 
     const erlaubt = new Set(themen.map(t => t.id));
     let fertig = 0;
@@ -113,7 +114,7 @@ const zaehlen = async (db, gueltig) => (await db.prepare(
      AND (motiv IS NULL OR motiv NOT IN (${gueltig}))`
 ).first())?.n || 0;
 
-async function fragen(schluessel, bilder, themen) {
+async function fragen(env, bilder, themen) {
   const auftrag = `Du ordnest Bilder aus der Galerie von AIY | Ihsan Yilmaz
 (Webentwicklung und IT aus Würzburg) jeweils EINEM Thema zu. Die Themen sind
 die, unter denen später Instagram-Beiträge entstehen.
@@ -139,7 +140,7 @@ naheliegendste, nicht das seltenste.`;
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      'x-api-key': schluessel,
+      'x-api-key': env.ANTHROPIC_API_KEY,
       'anthropic-version': '2023-06-01'
     },
     body: JSON.stringify({
@@ -154,6 +155,7 @@ naheliegendste, nicht das seltenste.`;
   try { d = JSON.parse(roh); } catch { /* siehe unten */ }
   if (!d) throw new Error(`Antwort war kein JSON (${a.status}): ${roh.slice(0, 120)}`);
   if (!a.ok) throw new Error((d.error && d.error.message) || `Status ${a.status}`);
+  await verbrauchMerken(env.DB, 'bilder', d, MODELL);
 
   const text = (d.content || []).filter(t => t.type === 'text').map(t => t.text).join('');
   const anfang = text.indexOf('{');

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Calendar, ChevronDown } from "lucide-react";
 import AdminShell, { api } from "@/components/admin/AdminShell";
+import { KiKarte, geld, type KiVerbrauch } from "@/components/admin/KiVerbrauch";
 
 // Aufbau und Optik wie das Monitoring im Autohaus-Admin (Diezmann): vier
 // Kennzahlen, der Besucherverlauf ueber die volle Breite, darunter die
@@ -37,6 +38,7 @@ type Stand = {
   bis: string;
   anfragen: Anfragen;
   besucher: Besucher;
+  ki?: KiVerbrauch;
   davor: { anfragen: number | null; besuche: number | null; aufrufe: number | null } | null;
 };
 
@@ -67,6 +69,10 @@ const ERKLAERUNG = {
   seiten:
     "Zählt Seitenaufrufe, nicht Besuche. Die Startseite liegt fast immer vorn, weil die meisten " +
     "dort einsteigen.",
+  ki:
+    "Was die KI-Funktionen im gewählten Zeitraum gekostet haben: Assistent, Übersetzen, Beiträge, Fotos, Demo-Texte. " +
+    "Gerechnet aus den Listenpreisen von Anthropic, zum Tageskurs der Europäischen Zentralbank, ohne Steuer. " +
+    "Gezählt wird seit dem 31.12.2026.",
   herkunft:
     "Klicks innerhalb der Website sind herausgerechnet – sonst wäre die eigene Domain die größte " +
     "Zeile und würde Google verdecken. „Direkt / Lesezeichen“ heißt: eingetippt, gespeichert, oder " +
@@ -410,6 +416,11 @@ export default function MonitoringSeite() {
                       unter={quote == null ? "noch keine Besuche gezählt" : "grober Richtwert"}
                       hinweis={ERKLAERUNG.quote} />
             )}
+            {stand.ki?.ok && (
+              <Kachel titel="KI-Kosten" wert={geld(stand.ki.zeitraum.kosten, stand.ki.waehrung)}
+                      unter={stand.ki.zeitraum.aufrufe ? `${zahl(stand.ki.zeitraum.aufrufe)} ${stand.ki.zeitraum.aufrufe === 1 ? "Aufruf" : "Aufrufe"}` : "kein Aufruf"}
+                      hinweis={ERKLAERUNG.ki} />
+            )}
           </div>
 
           {b?.ok === false ? (
@@ -506,6 +517,10 @@ export default function MonitoringSeite() {
               </Karte>
             </div>
           )}
+
+          {stand.ki && (stand.ki.ok
+            ? <KiKarte ki={stand.ki} info={t => <Info text={t} />} />
+            : <Ausfall was="KI-Verbrauch" fehler={stand.ki.fehler} />)}
         </div>
       )}
     </AdminShell>

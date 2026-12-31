@@ -6,6 +6,7 @@ import {
   ABSCHNITTE, SCHRAUBEN, VORLAGEN, BILDER, LINKS, GRUENDE, AKTION_STANDARD, SPRACHEN,
   flach, saeubern, wertText, unterschiede, stelleName, heuteBerlin,
 } from './gestaltung.js';
+import { verbrauchMerken } from './ki-verbrauch.js';
 
 const ARTEN = ['text', 'einstellung', 'darstellung', 'vorlage', 'reihenfolge', 'abschnitt', 'hintergrund', 'bild', 'link', 'aktion'];
 
@@ -147,7 +148,7 @@ export { wertText };
 
 // Ein Aufruf bei Claude mit festem Antwortformat. Wirft mit einem Satz, den
 // man so anzeigen kann.
-export async function fragen(env, { system, messages, schema, effort = 'medium', max = 16000 }) {
+export async function fragen(env, { system, messages, schema, effort = 'medium', max = 16000, zweck = 'assistent' }) {
   if (!env.ANTHROPIC_API_KEY) throw new Error('Der Assistent ist nur auf der veröffentlichten Website eingerichtet.');
   let r;
   try {
@@ -164,6 +165,7 @@ export async function fragen(env, { system, messages, schema, effort = 'medium',
   } catch { throw new Error('Claude ist gerade nicht erreichbar.'); }
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(`Claude meldet: ${d?.error?.message || `HTTP ${r.status}`}`);
+  await verbrauchMerken(env.DB, zweck, d);
   // Erst den Stop-Grund pruefen – sonst wird halbes JSON gelesen.
   if (d.stop_reason === 'refusal') throw new Error('Das wurde abgelehnt – bitte anders formulieren.');
   if (d.stop_reason === 'max_tokens') throw new Error('Die Antwort wurde zu lang – bitte in kleineren Schritten.');
