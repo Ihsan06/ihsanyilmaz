@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2, TrendingUp, TrendingDown, Wallet } from "lucide-react";
 import AdminShell, { api, euro, datum } from "@/components/admin/AdminShell";
+import Meldung from "@/components/admin/Meldung";
 
 type Transaktion = {
   id: number;
@@ -270,7 +271,7 @@ export default function FinanzenSeite() {
 
   return (
     <AdminShell titel="Finanzen" eyebrow="Verwaltung" lead="Was reinkommt, was rausgeht.">
-      {fehler && <p className="mb-5 text-sm" style={{ color: "#ef4444" }}>{fehler}</p>}
+      <Meldung text={fehler} zu={() => setFehler("")} farbe="#ef4444" />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 mb-8">
         <div className="card p-6">

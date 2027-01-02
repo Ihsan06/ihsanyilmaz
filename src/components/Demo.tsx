@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Send, Check, AlertCircle, Info } from "lucide-react";
 import { useBild, useSichtbar, useSprache } from "@/lib/sprache";
+import Satz from "./Satz";
 
 // „Demo ansehen“: Besucher waehlt Autohaus, Café oder beides, gibt seine
 // E-Mail-Adresse an und bekommt die Links automatisch (functions/api/demo.js).
@@ -50,7 +51,7 @@ export default function Demo() {
             <div className="lg:col-span-7">
               <span className="eyebrow inline-block mb-3" data-t="demo.eyebrow">{d.eyebrow}</span>
               <h2 className="display-h text-3xl md:text-4xl text-[var(--fg)] mb-3" data-t="demo.titel">{d.titel}</h2>
-              <p className="text-[var(--fg-muted)] leading-relaxed mb-6 max-w-xl" data-t="demo.text">{d.text}</p>
+              <Satz className="text-[var(--fg-muted)] leading-relaxed mb-6 max-w-xl" k="demo.text" text={d.text} />
 
               {stand === "sent" ? (
                 <div className="flex items-start gap-3">
@@ -72,7 +73,7 @@ export default function Demo() {
                   </div>
                   <div className="flex flex-col sm:flex-row gap-3 max-w-xl">
                     <input type="email" name="email" required autoComplete="email" value={email}
-                           onChange={e => setEmail(e.target.value)} placeholder={d.platz} aria-label={d.platz}
+                           onChange={e => setEmail(e.target.value)} placeholder={d.platz} aria-label={d.platz} data-g="demo.platz"
                            className="field px-4 py-3 text-sm flex-1" />
                     <button type="submit" disabled={stand === "sending"}
                             className="btn-primary px-5 py-3 text-sm whitespace-nowrap inline-flex items-center justify-center gap-2 disabled:opacity-60">
@@ -93,7 +94,7 @@ export default function Demo() {
                   )}
                   <p className="text-xs text-[var(--fg-subtle)] leading-relaxed max-w-xl">
                     <span data-t="demo.zustimmung1">{d.zustimmung1}</span>
-                    <a href="/datenschutz" className="underline underline-offset-2 hover:opacity-80" style={{ color: "var(--accent)" }}>{t.kontakt.datenschutz}</a>
+                    <a href="/datenschutz" data-t="kontakt.datenschutz" className="underline underline-offset-2 hover:opacity-80" style={{ color: "var(--accent)" }}>{t.kontakt.datenschutz}</a>
                     <span data-t="demo.zustimmung2">{d.zustimmung2}</span>
                   </p>
                 </form>

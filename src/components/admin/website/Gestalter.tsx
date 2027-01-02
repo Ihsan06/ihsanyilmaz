@@ -1,8 +1,8 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Monitor, Tablet, Smartphone, Maximize2, Minimize2, Undo2, Redo2, History, ExternalLink } from "lucide-react";
+import { Maximize2, Minimize2, Undo2, Redo2, History, ExternalLink } from "lucide-react";
 import { api } from "../AdminShell";
-import { ABSCHNITTE, BILDER, abschnitteVon, bausteinFinden, flach, gestaltungCss, heuteBerlin, stelleName, textSetzen, warnungen, type Eigener, type Stand, type Stelle, type Zusatz } from "@/lib/gestaltung";
+import { ABSCHNITTE, BILDER, abschnitteVon, bausteinFinden, flach, gestaltungCss, heuteBerlin, stelleName, textSetzen, warnungen, type Eigener, type Geraet, type Stand, type Stelle, type Zusatz } from "@/lib/gestaltung";
 import { ANLAESSE, aktionHolen, aktionVorlage, aktionenHeute, type Anlass } from "@/lib/aktionen";
 import { artName, neueId } from "@/lib/bausteine";
 import { abschnittDazu } from "@/lib/gestaltungki";
@@ -14,6 +14,7 @@ import Assistent from "./Assistent";
 import Design from "./Design";
 import Aufbau, { verschieben } from "./Aufbau";
 import Auswahl from "./Auswahl";
+import { GERAETE } from "./Ausschnitt";
 import Seiten, { RECHTSSEITEN } from "./Seiten";
 import NeueSeite from "./NeueSeite";
 import Aktionen from "./Aktionen";
@@ -26,7 +27,6 @@ import BildWahl from "./BildWahl";
 // Rechtstexte sind fertiges HTML – dort schreibt der Gestalter direkt hinein.
 
 export type Ziel = { art: "text" | "bild" | "abschnitt" | "baustein"; k: string; grundPx?: number; abschnitt?: string };   // grundPx: Schriftgroesse bei 100 %
-const GERAETE = { rechner: { name: "Rechner", b: 1280, icon: Monitor }, tablet: { name: "Tablet", b: 820, icon: Tablet }, handy: { name: "Handy", b: 390, icon: Smartphone } };
 const BEREICHE = [["gestalten", "Gestalten"], ["aktionen", "Aktionen"], ["sprache", "Sprache"]] as const;
 type Bereich = (typeof BEREICHE)[number][0];
 const REITER = [["assistent", "Assistent"], ["design", "Design"], ["aufbau", "Aufbau"], ["auswahl", "Auswahl"], ["seiten", "Seiten"]] as const;
@@ -60,7 +60,7 @@ export default function Gestalter() {
   const { entwurf, rein, aendern } = g;
   const [reiter, setReiter] = useState<Reiter>("assistent");
   const [sprache, setSprache] = useState<Sprache>("de");
-  const [geraet, setGeraet] = useState<keyof typeof GERAETE>(() => (window.innerWidth < 700 ? "handy" : "rechner"));
+  const [geraet, setGeraet] = useState<Geraet>(() => (window.innerWidth < 700 ? "handy" : "rechner"));
   const [gross, setGross] = useState(false);
   const [wahl, setWahl] = useState<Ziel | null>(null);
   const [vorschlag, setVorschlag] = useState<Stand | null>(null);
@@ -297,7 +297,7 @@ export default function Gestalter() {
           return;
         }
         if (d.name === "groesse") { const neu = Math.min(300, Math.max(40, (entwurf.stellen?.[k]?.groesse ?? 100) + Number(d.um))); stelle(k, { groesse: neu === 100 ? undefined : neu }); }
-        if (d.name === "bild") setBildFuer(k);
+        if (d.name === "bild") setBildFuer(d.art === "abschnitt" ? "grund:" + k : k);
         if (d.name === "aus" && d.art === "text") stelle(k, { aus: entwurf.stellen?.[k]?.aus ? undefined : true });
         if (d.name === "aus" && d.art === "abschnitt") {
           if (!info || info.fest) g.setMeldung({ art: "fehler", text: `„${info?.titel}“ bleibt immer sichtbar.` });
@@ -335,10 +335,17 @@ export default function Gestalter() {
   const breite = GERAETE[geraet].b, faktor = Math.min(1, mass.b / breite), hinweise = useMemo(() => warnungen(zeigt), [zeigt]);
 
   const bildSetzen = (slot: string, pfad: string | undefined) => aendern(s => {
-    if (slot.startsWith("grund:")) { const id = slot.slice(6), z = ((s.grund ??= {})[id] ??= {}); if (pfad) z.foto = pfad; else delete z.foto; return; }
+    if (slot.startsWith("grund:")) { const id = slot.slice(6), z = ((s.grund ??= {})[id] ??= {}); if (z.foto !== pfad) { delete z.fokus; delete z.fokusTablet; delete z.fokusHandy; } if (pfad) z.foto = pfad; else delete z.foto; return; }
     const b = (s.bilder ??= {}); if (pfad) b[slot] = pfad; else delete b[slot];
   });
   const slot = BILDER.find(b => b.slot === bildFuer);
+  // Wie gross der Hintergrund eines Abschnitts in der Vorschau ist. Ein feststehendes Foto richtet sich nach dem Fenster.
+  const hintergrund = useCallback((id: string) => {
+    const doc = rahmen.current?.contentDocument, f = doc?.defaultView;
+    const el = id === "leistungen" ? doc?.querySelector(".hero-photo") : doc?.querySelector(`#${CSS.escape(id)} .projekte-bg`) || doc?.getElementById(id);
+    if (!f || !el) return null;
+    return f.getComputedStyle(el).backgroundAttachment.includes("fixed") ? { b: f.innerWidth, h: f.innerHeight } : { b: el.clientWidth, h: el.clientHeight };
+  }, []);
   const aktionAktiv = !!aktionenHeute(rein.aktionen, heute)[0], adresse = recht ? "/" + recht : seite ? "/website/" + seite : "/";
   const offen = g.offen || seiteOffen, laeuft = g.laeuft || seiteLaeuft;
 
@@ -348,7 +355,7 @@ export default function Gestalter() {
       <section className="gst-links" aria-label="Vorschau">
         <div className="gst-leiste">
           <div className="gst-wahl schmal" role="radiogroup" aria-label="Gerät">
-            {(Object.keys(GERAETE) as (keyof typeof GERAETE)[]).map(k => { const { icon: I, name } = GERAETE[k]; return <button key={k} type="button" role="radio" aria-checked={geraet === k} onClick={() => setGeraet(k)} title={name} aria-label={name}><I size={16} /></button>; })}
+            {(Object.keys(GERAETE) as Geraet[]).map(k => { const { icon: I, name } = GERAETE[k]; return <button key={k} type="button" role="radio" aria-checked={geraet === k} onClick={() => setGeraet(k)} title={name} aria-label={name}><I size={16} /></button>; })}
           </div>
           <div className="gst-wahl schmal" role="radiogroup" aria-label="Sprache">
             {((bereich === "sprache" ? ["en", "es"] : ["de", "en", "es"]) as Sprache[]).map(s => <button key={s} type="button" role="radio" aria-checked={sprache === s} disabled={!!seite && s !== "de"} onClick={() => setSprache(s)}>{s.toUpperCase()}</button>)}
@@ -373,7 +380,8 @@ export default function Gestalter() {
           <button type="button" className="gst-knopf" onClick={() => { if (g.offen) g.verwerfen(); if (gespeichert) setArbeit(frisch(gespeichert)); }} disabled={!offen || laeuft}>Verwerfen</button>
           <button type="button" className="gst-knopf nur" onClick={rueckgaengig} disabled={arbeit ? !arbeit.zurueck.length : !g.kannZurueck} title="Rückgängig" aria-label="Rückgängig"><Undo2 size={16} /></button>
           <button type="button" className="gst-knopf nur" onClick={wiederholen} disabled={arbeit ? !arbeit.vor.length : !g.kannVor} title="Wiederholen" aria-label="Wiederholen"><Redo2 size={16} /></button>
-          <span className={`gst-status ${g.meldung?.art === "fehler" ? "fehler" : ""}`} role="status">{offen ? "Nicht gespeichert" : g.meldung?.text || ""}{offen && g.meldung?.art === "fehler" ? ` – ${g.meldung.text}` : ""}</span>
+          <span className={`gst-status ${g.meldung?.art === "fehler" ? "fehler" : ""}`} role="status">{offen ? "Nicht gespeichert" : g.meldung?.text || ""}{offen && g.meldung?.art === "fehler" ? ` – ${g.meldung.text}` : ""}
+            {g.meldung && (!offen || g.meldung.art === "fehler") && !laeuft && <button type="button" className="meldung-zu" onClick={() => g.setMeldung(null)} title="Meldung schließen" aria-label="Meldung schließen">×</button>}</span>
           <button type="button" className="gst-knopf" onClick={() => setVerlauf(true)}><History size={15} /> Verlauf</button>
         </div>
       </section>
@@ -398,7 +406,8 @@ export default function Gestalter() {
           {bereich === "gestalten" && reiter === "design" && <Design stand={entwurf} aendern={aendern} />}
           {bereich === "gestalten" && reiter === "aufbau" && <Aufbau stand={entwurf} aendern={aendern} waehlen={z => { if (oeffnen("")) waehlen(z); }} abschnittNeu={abschnittNeu} />}
           {bereich === "gestalten" && reiter === "auswahl" && <Auswahl stand={entwurf} aendern={aendern} wahl={wahl} waehlen={waehlen} sprache={sprache} text={text} stelle={stelle} bildWaehlen={setBildFuer} bildSetzen={bildSetzen}
-            baustein={baustein} setBaustein={id => { setBaustein(id); if (id) senden({ aiy: "waehlen", art: "baustein", k: id }); }} abschnittWeg={abschnittWeg} ziele={ziele} />}
+            baustein={baustein} setBaustein={id => { setBaustein(id); if (id) senden({ aiy: "waehlen", art: "baustein", k: id }); }} abschnittWeg={abschnittWeg} ziele={ziele}
+            geraet={geraet} setGeraet={setGeraet} flaeche={hintergrund} />}
           {bereich === "gestalten" && reiter === "seiten" && <Seiten seiten={seiten} offen={seite} oeffnen={oeffnen} neu={() => setNeueSeite(true)} arbeit={arbeit?.jetzt || null} bearbeiten={bearbeiten} loeschen={seiteLoeschen}
             stand={entwurf} aendern={aendern} baustein={baustein} setBaustein={setBaustein} ziele={ziele} />}
         </div>

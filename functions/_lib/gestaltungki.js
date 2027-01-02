@@ -72,15 +72,15 @@ export function anweisung(TEXTE) {
 ${SCHREIBREGELN}
 
 # Arten von Änderungen
-text – ziel: Textpfad, eigenschaft: ${SPRACHEN.join('|')}, wert: der ganze neue Wortlaut. Beginnt oder endet der gebaute Text mit einem Leerzeichen, behalte es.
+text – ziel: Textpfad, eigenschaft: ${SPRACHEN.join('|')}, wert: der ganze neue Wortlaut. Beginnt oder endet der gebaute Text mit einem Leerzeichen, behalte es. In Texten, deren Pfad auf .text endet, sind [Wort](Adresse) als Link und **fett** möglich. Kontaktdaten (daten.…) gelten in allen Sprachen, nur de setzen; daten.karte ist der Punkt auf der Karte („Breite, Länge“) – nur ändern, wenn Ihsan die Koordinaten nennt. Impressum und Datenschutz ziehen nicht mit, weise bei neuer Anschrift oder E-Mail darauf hin.
 einstellung – ziel: Name der Einstellung, wert: neuer Wert („standard“ setzt zurück).
 darstellung – ziel: Textpfad, eigenschaft: groesse (40–300, 100 = gebaut), farbe (#RRGGBB), fett (ja|nein), kursiv (ja|nein), lage (links|mitte|rechts), breite (20–100 %), umbruch (ja|nein), aus (ja|nein; blendet die Stelle aus). „standard“ setzt die Eigenschaft zurück. Karten heißen projekte.eintraege.N und ueber.vorteile.N.
 vorlage – ziel: ${VORLAGEN.map(v => `${v.id} (${v.name})`).join(', ')}.
 reihenfolge – wert: alle beweglichen Abschnitte mit Komma getrennt.
 abschnitt – ziel: Abschnitt, wert: an|aus.
-hintergrund – ziel: Abschnitt außer leistungen, eigenschaft: oben|unten (Abstand 0–240 px), farbe (${GRUENDE.map(g => g.wert).join('|')} oder #RRGGBB), schleier (20–95), foto (Bildpfad oder „aus“ oder „standard“).
+hintergrund – ziel: Abschnitt (leistungen kennt nur foto und fokus, abgedunkelt wird dort mit der Einstellung start.schleier), eigenschaft: oben|unten (Abstand 0–240 px), farbe (${GRUENDE.map(g => g.wert).join('|')} oder #RRGGBB), schleier (20–95), foto (Bildpfad oder „aus“ oder „standard“), fokus, fokusTablet, fokusHandy (Ausschnitt des Fotos am Rechner, Tablet, Handy: „x y“ in Prozent, 50 50 = Mitte).
 bild – ziel: Bildplatz, wert: Bildpfad aus den angehängten Bildern oder „standard“.
-link – ziel: ${LINKS.map(l => l.id).join('|')}, wert: Adresse.
+link – wohin ein Link oder Knopf führt. ziel: ${LINKS.map(l => `${l.id} (${l.titel})`).join(', ')}; wert: /#abschnitt, /seite, https://…, mailto:… oder tel:…; „standard“ setzt zurück.
 aktion – Fenster oder Leiste auf der Startseite zu einem Anlass. ziel: ${ANLAESSE.map(a => `${a.id} (${a.name})`).join(', ')}; Angebote und alles andere sind „sonstiges“. eigenschaft: an (ja|nein), art (${werte(AKTION_ARTEN)}), von, bis (JJJJ-MM-TT oder leer), jaehrlich (ja|nein), haeufigkeit (${werte(HAEUFIGKEIT)}), breite (${werte(BREITEN)}), grund (${werte(GRUND_ARTEN)}), f1, f2 (#RRGGBB, Farbe und zweite Farbe des Verlaufs), akzent (#RRGGBB), bild (Bildpfad, Hintergrund bei grund bild), effekt (${werte(EFFEKTE)}), staerke (50–200), dauer (Sekunden, 0 = ohne Ende). Jeder Anlass hat eine fertige Vorlage mit Zeitraum, Text, Farben und Effekt – oft reicht „an“. Zugleich zeigt sich nur eine Aktion.
 inhalt – ersetzt den ganzen Inhalt einer Aktion oder eines eigenen Abschnitts. ziel: Anlass, Kennung eigen-… oder „neu“ (neuer Abschnitt auf der Startseite, höchstens ${MAX_EIGENE}; eigenschaft ist dann sein Name). wert in Kurzschrift, eine Zeile je Baustein: „# Überschrift“, „## kleine Überschrift“, „~ kleine Zeile darüber“, „- Punkt“, „---“ (Trennlinie), „[[Knopftext|/#kontakt]]“ (Ziele: /#kontakt, /#demo, /#projekte, /website/…, https://…), „![Beschreibung](Bildpfad)“, „@ JJJJ-MM-TTThh:mm | Text davor | Text danach“ (Countdown, nur in Aktionen); alles andere ist Text, darin [Wort](Adresse) als Link und **fett**. Nur Deutsch – die Übersetzung entsteht beim Speichern.
 baustein – ein einzelner Baustein aus eigenen Abschnitten oder Aktionen. ziel: seine id. eigenschaft: g (Größe: klein|normal|gross, bei Überschriften auch zeile, bei Fotos klein|mittel|voll), lage (links|mitte|rechts), farbe (#RRGGBB), sp (ganz|links|rechts, für zwei Spalten), stil, ziel (Adresse des Knopfs), bild, alt, bis, entfernen (ja). Seinen Wortlaut ändert „text“ mit ziel b.<id>.
@@ -132,7 +132,10 @@ export function anwenden(alt, ops, TEXTE) {
       if (!ziel.startsWith('b.') && !(ziel in flach(TEXTE.de))) { nein.push(`Text „${ziel}“ gibt es nicht.`); continue; }
       if (weg) { for (const k of ['texte', 'basis']) if (s[k]?.[sp]) delete s[k][sp][ziel]; } else textSetzen(s, sp, ziel, wert, TEXTE, false);
     }
-    else if (art === 'einstellung') { if (weg) delete ast(s, 'werte')[ziel]; else ast(s, 'werte')[ziel] = wert; }
+    else if (art === 'einstellung') {
+      if (weg) delete ast(s, 'werte')[ziel]; else ast(s, 'werte')[ziel] = wert;
+      if (ziel === 'start.hintergrund') delete ast(s, 'grund').leistungen;      // sonst laege das eigene Foto darueber
+    }
     else if (art === 'darstellung') {
       const z = ast(ast(s, 'stellen'), ziel);
       if (weg || !wert) delete z[e];
@@ -151,7 +154,7 @@ export function anwenden(alt, ops, TEXTE) {
       a.aus = [...liste];
     } else if (art === 'hintergrund') {
       const g = ast(ast(s, 'grund'), ziel);
-      if (weg || wert === '') delete g[e]; else g[e] = ['oben', 'unten', 'schleier'].includes(e) ? Number(wert.replace(/[^\d.]/g, '')) : wert;
+      if (weg || wert === '') delete g[e]; else g[e] = ['oben', 'unten', 'schleier'].includes(e) ? Number(wert.replace(/[^\d.]/g, '')) : e.startsWith('fokus') ? (wert.match(/\d+/g) || []).slice(0, 2).map(Number) : wert;
     } else if (art === 'bild') { if (weg) delete ast(s, 'bilder')[ziel]; else ast(s, 'bilder')[ziel] = wert; }
     else if (art === 'link') { if (weg) delete ast(s, 'links')[ziel]; else ast(s, 'links')[ziel] = wert; }
     else if (art === 'aktion') {

@@ -17,7 +17,7 @@ type Beitrag = { id: string; bild: string; text: string; weg: string; zeitpunkt:
 
 export default function Instagram() {
   const { t } = useSprache();
-  const sichtbar = useSichtbar(), PROFIL = useLink()("instagram");
+  const sichtbar = useSichtbar(), profil = useLink()("instagram");
   const [beitraege, setBeitraege] = useState<Beitrag[] | null>(null);
 
   useEffect(() => {
@@ -37,15 +37,15 @@ export default function Instagram() {
             und Bilder stehen deshalb buendig an derselben linken Kante. */}
         <div className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-3">
           <a
-            href={PROFIL} target="_blank" rel="noopener noreferrer"
+            {...profil}
             className="inline-flex items-center gap-3 no-underline group"
           >
             <span className="flex flex-col leading-tight">
-              <strong className="text-[var(--fg)] text-sm">@aiy.web</strong>
+              <strong className="text-[var(--fg)] text-sm" data-t="daten.instagram">{t.daten.instagram}</strong>
               <span className="text-[var(--fg-muted)] text-xs" data-t="instagram.unter">{t.instagram.unter}</span>
             </span>
           </a>
-          <a href={PROFIL} target="_blank" rel="noopener noreferrer"
+          <a {...profil}
             className="btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-sm no-underline">
             <InstaZeichen groesse={18} farbe="currentColor" />
             <span data-t="instagram.folgen">{t.instagram.folgen}</span>

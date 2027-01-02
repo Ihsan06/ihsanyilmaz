@@ -1,7 +1,8 @@
 "use client";
 import { useRef } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
-import { useSichtbar, useSprache } from "@/lib/sprache";
+import { useLink, useSichtbar, useSprache } from "@/lib/sprache";
+import Satz from "./Satz";
 import Wellen, { TEMPO } from "./Wellen";
 
 // Projekte als eine Zeile zum Wischen/Scrollen: Kacheln rasten ein, die
@@ -18,7 +19,7 @@ const META: { tag: "web" | "automatisierung"; status: "online" | "inArbeit" }[] 
 export default function Portfolio() {
   const { t, stand } = useSprache();
   const p = t.projekte;
-  const sichtbar = useSichtbar();
+  const sichtbar = useSichtbar(), link = useLink();
   const leiste = useRef<HTMLDivElement>(null);
 
   const schieben = (richtung: 1 | -1) => {
@@ -41,11 +42,11 @@ export default function Portfolio() {
               <div className="h-1" style={{ background: "linear-gradient(90deg, var(--accent), var(--accent-2))" }} />
               <div className="flex flex-col flex-1 p-4">
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="chip px-2 py-0.5 text-[0.7rem] font-medium" style={{ color: "var(--accent)", background: "var(--accent-soft)" }}>{p.tags[META[i]?.tag ?? "web"]}</span>
-                  <span className="chip px-2 py-0.5 text-[0.7rem] font-medium">{p.status[META[i]?.status ?? "inArbeit"]}</span>
+                  <span className="chip px-2 py-0.5 text-[0.7rem] font-medium" style={{ color: "var(--accent)", background: "var(--accent-soft)" }} data-t={`projekte.tags.${META[i]?.tag ?? "web"}`}>{p.tags[META[i]?.tag ?? "web"]}</span>
+                  <span className="chip px-2 py-0.5 text-[0.7rem] font-medium" data-t={`projekte.status.${META[i]?.status ?? "inArbeit"}`}>{p.status[META[i]?.status ?? "inArbeit"]}</span>
                 </div>
                 <h3 className="display-h text-base font-semibold text-[var(--fg)] mb-2" data-t={`projekte.eintraege.${i}.titel`}>{e.titel}</h3>
-                <p className="text-[var(--fg-muted)] text-[0.82rem] leading-relaxed flex-1 mb-3" data-t={`projekte.eintraege.${i}.text`}>{e.text}</p>
+                <Satz className="text-[var(--fg-muted)] text-[0.82rem] leading-relaxed flex-1 mb-3" k={`projekte.eintraege.${i}.text`} text={e.text} />
                 <div className="flex flex-wrap gap-1">
                   {e.tech.slice(0, 3).map((x, n) => <span key={n} data-t={`projekte.eintraege.${i}.tech.${n}`} className="chip px-2 py-0.5 text-[0.68rem] font-medium">{x}</span>)}
                 </div>
@@ -56,7 +57,7 @@ export default function Portfolio() {
 
         {/* Unten: Anfrage-Link links, Pfeile in derselben Zeile mittig */}
         <div className="relative mt-6 flex items-center justify-between gap-4">
-          <a href="#kontakt" className="inline-flex items-center gap-2 font-medium transition-colors hover:opacity-80" style={{ color: "var(--accent)" }}>
+          <a {...link("projekte.anfragen")} className="inline-flex items-center gap-2 font-medium transition-colors hover:opacity-80" style={{ color: "var(--accent)" }}>
             <span data-t="projekte.anfragen">{p.anfragen}</span> <ArrowRight size={16} />
           </a>
           <div className="flex gap-2 md:absolute md:left-1/2 md:-translate-x-1/2 md:top-1/2 md:-translate-y-1/2">

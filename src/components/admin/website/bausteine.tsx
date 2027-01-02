@@ -5,8 +5,8 @@ import type { Schraube } from "@/lib/gestaltung";
 
 // Kleine Bedienteile des Gestalters: Regler, Farbe, Auswahl, Schalter, Fenster.
 
-export function Zurueck({ an, tun }: { an: boolean; tun: () => void }) {
-  return <button type="button" className="gst-rueck" onClick={tun} disabled={!an} title="Wie gebaut" aria-label="Wie gebaut"><RotateCcw size={13} /></button>;
+export function Zurueck({ an, tun, titel = "Wie gebaut" }: { an: boolean; tun: () => void; titel?: string }) {
+  return <button type="button" className="gst-rueck" onClick={tun} disabled={!an} title={titel} aria-label={titel}><RotateCcw size={13} /></button>;
 }
 
 export function Regler({ titel, wert, min, max, schritt = 1, anzeige, aendern, zurueck, abweichend, hinweis }: {

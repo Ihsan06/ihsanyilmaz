@@ -4,6 +4,9 @@
 
 export type Sprache = "de" | "en" | "es";
 
+// Kontaktdaten: in allen Sprachen gleich. „karte“ ist der Punkt auf der Karte (Breite, Laenge).
+const DATEN = { strasse: "Oberer Mainkai 9", ort: "97070 Würzburg", email: "kontakt@ihsan-yilmaz.de", instagram: "@aiy.web", karte: "49.7897, 9.9274" };
+
 const DE = {
   nav: { leistungen: "Leistungen", ueberMich: "Über mich", projekte: "Projekte", kontakt: "Kontakt", anfragen: "Projekt anfragen" },
   hero: {
@@ -115,7 +118,7 @@ const DE = {
     titel2: "zusammenarbeiten",
     text: "Schreiben Sie mir, worum es geht — ich melde mich innerhalb von 24 Stunden.",
     email: "E-Mail",
-    karte: "Standort – Oberer Mainkai 9, 97070 Würzburg (OpenStreetMap)",
+    karte: "Standort auf OpenStreetMap",
     maps: "In Google Maps öffnen",
     gesendet: "Nachricht gesendet!",
     gesendetText: "Ich melde mich so schnell wie möglich bei Ihnen.",
@@ -132,6 +135,7 @@ const DE = {
   },
   // Hinweis vor oder ueber der Seite – an und aus im Adminbereich unter „Website“
   aktion: { zu: "Schließen" },
+  daten: DATEN,
   fuss: {
     text: "Websites für lokale Betriebe und kleine Unternehmen.",
     impressum: "Impressum", datenschutz: "Datenschutz",
@@ -252,7 +256,7 @@ const EN: Texte = {
     titel2: "together",
     text: "Tell me what it's about — I'll get back to you within 24 hours.",
     email: "Email",
-    karte: "Location – Oberer Mainkai 9, 97070 Würzburg (OpenStreetMap)",
+    karte: "Location on OpenStreetMap",
     maps: "Open in Google Maps",
     gesendet: "Message sent!",
     gesendetText: "I'll get back to you as soon as possible.",
@@ -268,6 +272,7 @@ const EN: Texte = {
     zustimmung2: ". I reply within 24 hours.",
   },
   aktion: { zu: "Close" },
+  daten: DATEN,
   fuss: {
     text: "Websites for local businesses and small companies.",
     impressum: "Legal notice", datenschutz: "Privacy",
@@ -386,7 +391,7 @@ const ES: Texte = {
     titel2: "juntos",
     text: "Cuénteme de qué se trata — le respondo en un plazo de 24 horas.",
     email: "Correo electrónico",
-    karte: "Ubicación – Oberer Mainkai 9, 97070 Würzburg (OpenStreetMap)",
+    karte: "Ubicación en OpenStreetMap",
     maps: "Abrir en Google Maps",
     gesendet: "¡Mensaje enviado!",
     gesendetText: "Le responderé lo antes posible.",
@@ -402,6 +407,7 @@ const ES: Texte = {
     zustimmung2: ". Respondo en un plazo de 24 horas.",
   },
   aktion: { zu: "Cerrar" },
+  daten: DATEN,
   fuss: {
     text: "Páginas web para negocios locales y pequeñas empresas.",
     impressum: "Aviso legal", datenschutz: "Privacidad",

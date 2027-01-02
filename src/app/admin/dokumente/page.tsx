@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Upload, Trash2, FileText, Download, Eye, X, ExternalLink } from "lucide-react";
 import AdminShell, { api, datum } from "@/components/admin/AdminShell";
+import Meldung from "@/components/admin/Meldung";
 
 type Dokument = {
   schluessel: string;
@@ -99,7 +100,7 @@ export default function DokumenteSeite() {
       titel="Dokumente"
       lead="Rechnungen, Belege, Verträge und Behördenpost — sicher archiviert und jederzeit abrufbar."
     >
-      {fehler && <p className="mb-5 text-sm" style={{ color: "#ef4444" }}>{fehler}</p>}
+      <Meldung text={fehler} zu={() => setFehler("")} farbe="#ef4444" />
 
       {!speicherDa && (
         <div className="card p-5 mb-6">

@@ -133,7 +133,7 @@ export function Zielfeld({ wert, setzen, ziele, name = "Führt zu" }: { wert: st
 }
 
 // Textfeld; mit „ziele“ lassen sich einzelne Woerter verlinken oder fett setzen.
-function Textfeld({ name, wert, setzen, max, reihen = 1, ziele }: { name: string; wert: string; setzen: (w: string) => void; max: number; reihen?: number; ziele?: Zielwahl[] }) {
+export function Textfeld({ name, wert, setzen, max, reihen = 1, ziele }: { name: string; wert: string; setzen: (w: string) => void; max: number; reihen?: number; ziele?: Zielwahl[] }) {
   const feld = useRef<HTMLTextAreaElement>(null);
   const [link, setLink] = useState<{ von: number; bis: number; wort: string; ziel: string } | null>(null);
   const stelle = () => { const f = feld.current!; return { von: f.selectionStart, bis: f.selectionEnd, wort: f.value.slice(f.selectionStart, f.selectionEnd) }; };

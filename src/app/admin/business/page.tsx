@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Plus, Trash2, Circle, CircleCheck } from "lucide-react";
 import AdminShell, { api, datum } from "@/components/admin/AdminShell";
+import Meldung from "@/components/admin/Meldung";
 
 type Notiz = {
   id: number;
@@ -65,7 +66,7 @@ export default function BusinessSeite() {
 
   return (
     <AdminShell titel="Selbständigkeit" eyebrow="Verwaltung" lead="Aufgaben, Ideen und Termine.">
-      {fehler && <p className="mb-5 text-sm" style={{ color: "#ef4444" }}>{fehler}</p>}
+      <Meldung text={fehler} zu={() => setFehler("")} farbe="#ef4444" />
 
       <div className="flex flex-wrap gap-2 mb-6">
         <button

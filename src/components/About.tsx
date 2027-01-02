@@ -1,6 +1,7 @@
 "use client";
 import { Smile, Clock, Euro, CheckCircle } from "lucide-react";
 import { useLink, useSichtbar, useSprache } from "@/lib/sprache";
+import Satz from "./Satz";
 
 const ICONS = [Smile, Clock, Euro];
 
@@ -23,10 +24,9 @@ export default function About() {
             </h2>
 
             <div className="mb-8">
-              <p className="text-[var(--fg-muted)] text-lg leading-relaxed" data-t="ueber.text">{u.text}</p>
+              <Satz className="text-[var(--fg-muted)] text-lg leading-relaxed" k="ueber.text" text={u.text} />
               <a
-                href={link("linkedin")} data-link="linkedin"
-                target="_blank" rel="noopener noreferrer" aria-label={u.linkedinAria}
+                {...link("linkedin")} aria-label={u.linkedinAria}
                 className="inline-flex items-center gap-2 mt-5 text-sm font-medium hover:opacity-80 transition-opacity"
                 style={{ color: "var(--accent)" }}
               >
@@ -55,7 +55,7 @@ export default function About() {
                   <div className="icon-tile flex-shrink-0 w-10 h-10"><Icon size={20} /></div>
                   <div>
                     <h4 className="display-h font-semibold text-[var(--fg)] mb-1" data-t={`ueber.vorteile.${i}.titel`}>{h.titel}</h4>
-                    <p className="text-[var(--fg-muted)] text-sm leading-relaxed" data-t={`ueber.vorteile.${i}.text`}>{h.text}</p>
+                    <Satz className="text-[var(--fg-muted)] text-sm leading-relaxed" k={`ueber.vorteile.${i}.text`} text={h.text} />
                   </div>
                 </div>
               );

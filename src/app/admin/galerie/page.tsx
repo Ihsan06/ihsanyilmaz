@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Upload, Trash2, ImageOff, Plus, Sparkles, FolderTree, X, ChevronLeft, ChevronRight, Heart } from "lucide-react";
 import AdminShell, { api, datum, InfoTipp } from "@/components/admin/AdminShell";
+import Meldung from "@/components/admin/Meldung";
 
 // Was die Knoepfe oben tun – kurz, fuer das "i" hinter der Unterzeile.
 const HILFE = (
@@ -343,12 +344,9 @@ export default function GalerieSeite() {
       eyebrow="Verwaltung"
       lead={<>Deine Fotos — hinzufügen, ansehen, herausnehmen.<InfoTipp>{HILFE}</InfoTipp></>}
     >
-      {fehler && <p className="mb-5 text-sm" style={{ color: "#ef4444" }}>{fehler}</p>}
+      <Meldung text={fehler} zu={() => setFehler("")} farbe="#ef4444" />
 
-
-      {meldung && (
-        <p className="mb-5 text-sm" style={{ color: "var(--accent)" }}>{meldung}</p>
-      )}
+      <Meldung text={meldung} zu={() => setMeldung("")} farbe="var(--accent)" />
 
       <div className="flex flex-wrap items-center gap-3 mb-5">
         <button

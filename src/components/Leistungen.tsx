@@ -1,6 +1,7 @@
 "use client";
 import { Globe, LayoutDashboard, Zap, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { useBild, useSprache } from "@/lib/sprache";
+import Satz from "./Satz";
 
 // Die drei Leistungen fuer den Einstiegs-Slider (Hero.tsx). Jede Leistung hat
 // mehrere Ansichten – Screenshots aus der Autohaus-Demo und der Gastro-Demo
@@ -73,7 +74,7 @@ export function LeistungZeile({ i, bild, onBild }: { i: number; bild: number; on
           <span className="eyebrow" data-t={`${k}.eyebrow`}>{l.eyebrow}</span>
         </div>
         <h3 className="display-h slider-titel text-[var(--fg)] mb-4" data-t={`${k}.titel`}>{l.titel}</h3>
-        <p className="text-[var(--fg-muted)] leading-relaxed mb-6" data-t={`${k}.text`}>{l.text}</p>
+        <Satz className="text-[var(--fg-muted)] leading-relaxed mb-6" k={`${k}.text`} text={l.text} />
         <ul className="space-y-2.5">
           {l.punkte.map((p, n) => (
             <li key={n} className="flex items-start gap-2.5 text-sm text-[var(--fg)]">

@@ -9,20 +9,12 @@
 // Ein Baustein: { id, art, … }. „id“ (6 Zeichen) ist zugleich der Schluessel
 // seiner Uebersetzung: texte.en['b.<id>'].
 
+import { esc, fremd, hatMarken, linkSauber, textHtml, textTeile } from './oeffentlich.js';
+export { esc, hatMarken, linkSauber, textHtml, textTeile };
+
 // ─── Adressen, Bilder, Text ──────────────────────────────────────────
 export const HEX = /^#[0-9a-f]{6}$/i;
 export const BILDPFAD = /^\/(?:bilder\/(?:website\/)?[a-f0-9]{24}\.(?:jpg|png|webp)|leistungen\/[a-z0-9-]{2,40}\.jpg)$/;
-export const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-
-export function linkSauber(roh) {
-  const t = String(roh ?? '').trim();
-  if (!t || t.length > 300 || /[\s"'<>\\`]/.test(t)) return '';
-  if (/^#[a-z][a-z0-9-]{0,40}$/.test(t) || /^\/(?:[a-z0-9][a-z0-9/_-]{0,120})?(?:#[a-z][a-z0-9-]{0,40})?$/i.test(t)) return t;
-  if (/^(mailto:[^@]+@[^@]+\.[a-z]{2,}|tel:\+?[\d]{5,20})$/i.test(t)) return t;
-  try { const u = new URL(t); return u.protocol === 'https:' && u.hostname.includes('.') ? u.href : ''; } catch { return ''; }
-}
-const fremd = href => /^https:/.test(href) && !/^https:\/\/(www\.)?ihsan-yilmaz\.de(\/|$)/.test(href);
-
 export const ohneSteuer = s => Array.from(String(s)).filter(z => { const c = z.codePointAt(0); return c === 10 || (c >= 32 && c !== 127); }).join('');
 // Zeilenumbrueche bleiben, auch leere Zeilen davor und danach – hoechstens vier.
 export const textSauber = (v, n) => ohneSteuer(String(v ?? '').replace(/\r\n?/g, '\n')).replace(/[ \t]+\n/g, '\n').replace(/\n{6,}/g, '\n\n\n\n\n').slice(0, n);
@@ -36,22 +28,6 @@ export function hash(t) {
 }
 export const neueId = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
 
-// ─── Im Text: [Wort](Adresse) und **fett** ───────────────────────────
-const MARKE = /\[([^[\]\n]{1,160})\]\(([^()\s]{1,300})\)|\*\*([^*\n]{1,300})\*\*/g;
-export const hatMarken = t => new RegExp(MARKE.source).test(t || '');
-export function textTeile(text) {
-  const aus = [];
-  let von = 0;
-  for (const m of String(text ?? '').matchAll(MARKE)) {
-    if (m.index > von) aus.push({ t: text.slice(von, m.index) });
-    const href = m[2] ? linkSauber(m[2]) : '';
-    aus.push(m[3] ? { t: m[3], fett: true } : href ? { t: m[1], href, fremd: fremd(href) } : { t: m[1] });
-    von = m.index + m[0].length;
-  }
-  if (von < String(text ?? '').length) aus.push({ t: text.slice(von) });
-  return aus;
-}
-export const textHtml = text => textTeile(text).map(x => (x.fett ? `<strong>${esc(x.t)}</strong>` : x.href ? `<a href="${esc(x.href)}"${x.fremd ? ' target="_blank" rel="noopener noreferrer"' : ''}>${esc(x.t)}</a>` : esc(x.t))).join('');
 export const ohneMarken = text => textTeile(text).map(x => x.t).join('');
 
 // ─── Arten ───────────────────────────────────────────────────────────

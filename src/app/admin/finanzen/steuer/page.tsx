@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Download, Plus, Circle, CircleCheck, Trash2, TrendingUp, TrendingDown, Wallet } from "lucide-react";
 import AdminShell, { api, euro, datum } from "@/components/admin/AdminShell";
+import Meldung from "@/components/admin/Meldung";
 
 type Transaktion = {
   id: number;
@@ -140,7 +141,7 @@ export default function SteuerSeite() {
       eyebrow="Finanzen"
       lead="Alles für die Steuererklärung an einem Ort — Zahlen, Belege-Checkliste und Export."
     >
-      {fehler && <p className="mb-5 text-sm" style={{ color: "#ef4444" }}>{fehler}</p>}
+      <Meldung text={fehler} zu={() => setFehler("")} farbe="#ef4444" />
 
       <div className="flex flex-wrap items-center gap-3 mb-6">
         <select value={jahr} onChange={e => setJahr(e.target.value)}

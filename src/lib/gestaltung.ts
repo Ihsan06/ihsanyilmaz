@@ -6,7 +6,9 @@ import type { Baustein } from "./bausteine";
 import type { Sprache, Texte } from "./texte";
 
 export type Stelle = { groesse?: number; farbe?: string; fett?: boolean; kursiv?: boolean; lage?: "links" | "mitte" | "rechts"; breite?: number; umbruch?: boolean; aus?: boolean };
-export type Grund = { oben?: number; unten?: number; farbe?: string; foto?: string; schleier?: number; fokus?: [number, number] };
+export type Punkt = [number, number];      // Ausschnitt in Prozent
+export type Geraet = "rechner" | "tablet" | "handy";
+export type Grund = { oben?: number; unten?: number; farbe?: string; foto?: string; schleier?: number; fokus?: Punkt; fokusTablet?: Punkt; fokusHandy?: Punkt };
 export type Eigener = { id: string; name: string; breite?: "schmal" | "breit"; bausteine: Baustein[] };
 export type RechtArt = "impressum" | "datenschutz";
 export type Zusatz = "en" | "es";
@@ -38,11 +40,14 @@ export const ABSCHNITTE = G.ABSCHNITTE as AbschnittInfo[];
 export const SCHRAUBEN = G.SCHRAUBEN as Schraube[];
 export const VORLAGEN = G.VORLAGEN as { id: string; name: string; werte: Record<string, string> }[];
 export const GRUENDE = G.GRUENDE as { wert: string; name: string; css: string }[];
-export { BILDER, LINKS, heuteBerlin } from "./oeffentlich";
+export { BILDER, LINKS, heuteBerlin, datenVon, istDaten, linkZiel, mitMarken } from "./oeffentlich";
 export const ABSTAND_MAX = G.ABSTAND_MAX as number;
 export const stelleName = G.stelleName as (pfad: string) => { gruppe: string; name: string };
 export const flach = G.flach as (o: object) => Record<string, string>;
-export const maxLaenge = G.maxLaenge as (gebaut: string) => number;
+export const maxLaenge = G.maxLaenge as (gebaut: string, pfad?: string) => number;
+export const datenFehler = G.datenFehler as (pfad: string, wort: string) => string;
+export const unfertig = G.unfertig as (s: Stand) => string;
+export const fokusVon = G.fokusVon as (e: Grund | undefined, geraet?: Geraet) => Punkt;
 export const linkSauber = G.linkSauber as (roh: string) => string;
 export const wertText = G.wertText as (k: string, v?: string | number) => string;
 export const warnungen = G.warnungen as (s: Stand) => string[];

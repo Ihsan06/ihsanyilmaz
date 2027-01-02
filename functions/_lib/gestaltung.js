@@ -12,13 +12,16 @@
 //   gestaltung.verlauf  [{ zeit, wunsch, stand }] – fruehere Staende, neueste zuerst
 //
 // Der Stand:
-//   texte     { de|en|es: { pfad: wortlaut } }     pfad wie in src/lib/texte.ts
+//   texte     { de|en|es: { pfad: wortlaut } }     pfad wie in src/lib/texte.ts;
+//             Kontaktdaten (daten.…) nur unter de, sie gelten in allen Sprachen
 //   werte     { schraube: wert }                    SCHRAUBEN unten
 //   stellen   { pfad: { groesse, farbe, fett, kursiv, lage, breite, umbruch, aus } }
 //   abschnitte{ reihenfolge: [id], aus: [id] }
-//   grund     { abschnitt: { oben, unten, farbe, foto, schleier, fokus } }
+//   grund     { abschnitt: { oben, unten, farbe, foto, schleier, fokus, fokusTablet, fokusHandy } }
+//             fokus = [x, y] in Prozent am Rechner; ohne eigenen Wert gilt das
+//             naechstgroessere Geraet. Im Startbereich nur foto und fokus.
 //   bilder    { slot: '/bilder/website/<hex>.jpg' }
-//   links     { id: 'https://…' }
+//   links     { id: 'https://…' | '/seite' | '/#abschnitt' }   LINKS in oeffentlich.js
 //   eigene    [{ id: 'eigen-…', name, breite, bausteine[] }]   selbst gebaute Abschnitte
 //   geloescht [ … ]                                 die letzten fuenf entfernten davon
 //   aktionen  { anlass: { … } }                     siehe aktionen.js
@@ -31,8 +34,8 @@
 import { ARTEN, BAUSTEIN_CSS, BILDPFAD, HEX, artName, bausteinMax, bausteineSaeubern, hash, linkSauber, ohneSteuer, textFelder, textSauber } from './bausteine.js';
 import { ANLAESSE, aktionSaeubern, aktionenHeute, alteAktion, anlassName } from './aktionen.js';
 import { RECHT } from './recht.js';
-import { BILDER, LINKS, heuteBerlin, textMischen } from './oeffentlich.js';
-export { BILDER, LINKS, heuteBerlin, textMischen };
+import { BILDER, LINKS, heuteBerlin, istDaten, kartenPunkt, mitMarken, textMischen } from './oeffentlich.js';
+export { BILDER, LINKS, heuteBerlin, istDaten, mitMarken, textMischen };
 export { BILDPFAD, linkSauber };
 
 export const SPRACHEN = ['de', 'en', 'es'];
@@ -96,7 +99,7 @@ export const SCHRAUBEN = [
   wahl('start.tempo', 'Startbereich', 'Bewegung der Wellen', [
     { wert: 'still', name: 'steht' }, { wert: 'ruhig', name: 'ruhig' }, { wert: 'normal', name: 'normal' }, { wert: 'lebhaft', name: 'lebhaft' },
   ], 'normal'),
-  { k: 'start.schleier', gruppe: 'Startbereich', titel: 'Abdunklung', art: 'zahl', min: 0, max: 80, schritt: 5, standard: 0, einheit: '%', hinweis: 'Dunkler macht den Text ruhiger, heller zeigt mehr vom Wasser.' },
+  { k: 'start.schleier', gruppe: 'Startbereich', titel: 'Abdunklung', art: 'zahl', min: 0, max: 80, schritt: 5, standard: 0, einheit: '%', hinweis: 'Dunkler macht den Text ruhiger, heller zeigt mehr vom Hintergrund.' },
   wahl('start.wechsel', 'Startbereich', 'Bilder wechseln', [
     { wert: 'aus', name: 'nicht von selbst' }, { wert: '4', name: 'alle 4 Sekunden' }, { wert: '6', name: 'alle 6 Sekunden' }, { wert: '9', name: 'alle 9 Sekunden' },
   ], '6'),
@@ -135,19 +138,26 @@ export const VORLAGEN = [
 const NACH_SLOT = new Map(BILDER.map(b => [b.slot, b]));
 
 // ─── Texte: Stellen benennen ─────────────────────────────────────────
-const GRUPPE = { nav: 'Menü', hero: 'Startbereich', leistungen: 'Startbereich', geo: 'Startbereich · KI-Suche', demo: 'Demo Zugang', ueber: 'Über mich', instagram: 'Instagram', projekte: 'Projekte', kontakt: 'Kontakt', fuss: 'Fußzeile', aktion: 'Aktion' };
+const GRUPPE = { nav: 'Menü', hero: 'Startbereich', leistungen: 'Startbereich', geo: 'Startbereich · KI-Suche', demo: 'Demo Zugang', ueber: 'Über mich', instagram: 'Instagram', projekte: 'Projekte', kontakt: 'Kontakt', fuss: 'Fußzeile', aktion: 'Aktion', daten: 'Kontaktdaten' };
 const NAME = {
   eyebrow: 'Kleine Zeile', titel: 'Überschrift', titel1: 'Überschrift, erste Zeile', titel2: 'Überschrift, zweite Zeile', text: 'Text', unter: 'Zeile darunter',
   punkte: 'Punkt', ansichten: 'Umschalter', knopf: 'Knopf', anfragen: 'Knopf „Anfragen“', werte: 'Punkt', frage: 'Frage', antwort: 'Antwort', name: 'Name', quellen: 'Quelle',
   tech: 'Schlagwort', folgen: 'Knopf', senden: 'Knopf', linkedin: 'LinkedIn-Link', platz: 'Beispiel im Feld', kopf: 'Kopfzeile', rechte: 'Zeile unten', email: 'Beschriftung E-Mail',
   leistungen: '„Leistungen“', ueberMich: '„Über mich“', projekte: '„Projekte“', kontakt: '„Kontakt“', impressum: '„Impressum“', datenschutz: '„Datenschutz“', maps: 'Karten-Knopf',
   autohaus: 'Auswahl „Autohaus“', cafe: 'Auswahl „Café“', beide: 'Auswahl „Beide“', zustimmung1: 'Hinweis, Anfang', zustimmung2: 'Hinweis, Ende',
+  strasse: 'Straße und Hausnummer', ort: 'PLZ und Ort', karte: 'Punkt auf der Karte', instagram: 'Instagram-Name',
+  web: 'Art „Webentwicklung“', automatisierung: 'Art „Automatisierung“', online: 'Stand „Online“', inArbeit: 'Stand „In Arbeit“',
+  betrieb: 'Feld „Betrieb“', emailFeld: 'Feld „E-Mail“', anliegen: 'Feld „Anliegen“', namePlatz: 'Beispiel im Feld „Name“', betriebPlatz: 'Beispiel im Feld „Betrieb“', emailPlatz: 'Beispiel im Feld „E-Mail“', anliegenPlatz: 'Beispiel im Feld „Anliegen“',
+  sendet: 'Knopf, während gesendet wird', gesendet: 'Nach dem Senden, Überschrift', gesendetText: 'Nach dem Senden, Text', nochmal: 'Nach dem Senden, Link', fertigTitel: 'Nach dem Senden, Überschrift', fertigText: 'Nach dem Senden, Text',
+  fehler: 'Fehlermeldung', zuViel: 'Meldung bei zu vielen Anfragen', nichtVersandt: 'Meldung, wenn der Versand klemmt',
 };
+const NAME_GENAU = { 'daten.email': 'E-Mail-Adresse', 'kontakt.name': 'Feld „Name“' };
 const EINTRAG = { leistungen: ['Smart Websites', 'Verwaltungsbereich', 'KI als Beschleuniger'] };
 
 export function stelleName(pfad) {
   const teile = pfad.split('.');
   const gruppe = GRUPPE[teile[0]] || teile[0];
+  if (NAME_GENAU[pfad]) return { gruppe, name: NAME_GENAU[pfad] };
   let zusatz = '';
   const i = teile.indexOf('eintraege');
   if (i > 0 && teile[i + 1] !== undefined) zusatz = (EINTRAG[teile[0]] || [])[teile[i + 1]] || `Eintrag ${Number(teile[i + 1]) + 1}`;
@@ -177,8 +187,16 @@ function wertPruefen(s, v) {
   return zahl(v, s.min, s.max);
 }
 
-// Laenger als noetig wird kein Text: das Dreifache des Gebauten, mindestens 60.
-export const maxLaenge = gebaut => Math.min(700, Math.max(60, (gebaut || '').length * 3));
+// Laenger als noetig wird kein Text: das Dreifache des Gebauten, mindestens 60 –
+// Saetze, in denen Adressen stehen koennen, mindestens 300.
+export const maxLaenge = (gebaut, pfad = '') => Math.min(700, Math.max(mitMarken(pfad) ? 300 : 60, (gebaut || '').length * 3));
+// Kontaktdaten: eine Zeile, nie leer; Adresse und Kartenpunkt muessen stimmen.
+export function datenFehler(pfad, wort) {
+  if (!wort.trim()) return 'Fehlt noch.';
+  if (pfad === 'daten.email' && !/^[^\s@<>"]+@[^\s@<>"]+\.[a-z]{2,}$/i.test(wort.trim())) return 'Die Adresse ist noch nicht vollständig.';
+  if (pfad === 'daten.karte' && !kartenPunkt(wort)) return 'Zwei Zahlen mit Komma, zum Beispiel 49.7897, 9.9274.';
+  return '';
+}
 
 // ─── Bausteine im Stand ──────────────────────────────────────────────
 const OHNE_UHR = ARTEN.map(a => a.art).filter(a => a !== 'zaehler');
@@ -210,12 +228,13 @@ export const UNSICHTBAR = /^(hero\.(eyebrow|knopf)|leistungen\.titel|geo\.(punkt
 export function uebersetzungen(s, TEXTE, sp) {
   const de = flach(TEXTE.de), da = flach(TEXTE[sp]), t = (s && s.texte) || {}, eigenDe = t.de || {}, eigen = t[sp] || {}, basis = ((s && s.basis) || {})[sp] || {}, aus = [];
   for (const [k, gebautDe] of Object.entries(de)) {
+    if (istDaten(k)) continue;
     const text = eigenDe[k] ?? gebautDe, b = basis[k], n = stelleName(k);
     let status = 'gebaut', hand = false;
     if (b) { hand = b[0] === '!'; status = b.replace('!', '') === hash(text) ? 'ok' : 'veraltet'; }
     else if (eigen[k] !== undefined) { status = 'ok'; hand = eigenDe[k] === undefined; }
     else if (eigenDe[k] !== undefined) status = 'fehlt';
-    aus.push({ k, gruppe: n.gruppe, name: n.name, de: text, wort: eigen[k] ?? da[k], status, hand, max: maxLaenge(gebautDe), unsichtbar: UNSICHTBAR.test(k) });
+    aus.push({ k, gruppe: n.gruppe, name: n.name, de: text, wort: eigen[k] ?? da[k], status, hand, max: maxLaenge(gebautDe, k), unsichtbar: UNSICHTBAR.test(k) });
   }
   for (const [k, x] of bausteinTexte(s)) {
     if (!x.de.trim()) continue;
@@ -238,6 +257,7 @@ export function uebersetzungSetzen(s, sp, k, wort, TEXTE, hand = false) {
 // merkt sich der Stand vorher, zu welchem Wortlaut die Uebersetzungen gehoeren –
 // so faellt auf, dass sie jetzt veraltet sind.
 export function textSetzen(s, sp, k, wort, TEXTE, hand = true) {
+  if (istDaten(k)) sp = 'de';
   if (sp !== 'de') { uebersetzungSetzen(s, sp, k, wort, TEXTE, hand); return; }
   const block = k.startsWith('b.'), gebaut = flach(TEXTE.de)[k], ort = block && bausteinFinden(s, k.split('.')[1]);
   if (block ? !ort : gebaut === undefined) return;
@@ -305,7 +325,14 @@ export function saeubern(roh, TEXTE) {
       }
       if (/^aktion\.(titel|text|knopf)$/.test(p)) continue;   // gab es bis Dezember 2026
       if (!(p in basis)) { abgelehnt.push(`Unbekannte Textstelle „${p}“.`); continue; }
-      const t = ohneSteuer(String(w ?? '').replace(/\r\n?/g, '\n')).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').slice(0, maxLaenge(gebaut[p]));
+      if (istDaten(p)) {
+        const t = ohneSteuer(String(w ?? '')).replace(/\s+/g, ' ').trim().slice(0, maxLaenge(gebaut[p]));
+        if (sp !== 'de' || t === gebaut[p]) continue;
+        const f = datenFehler(p, t);
+        if (f) abgelehnt.push(`${stelleName(p).name}: ${f}`); else ziel[p] = t;
+        continue;
+      }
+      const t = ohneSteuer(String(w ?? '').replace(/\r\n?/g, '\n')).replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').slice(0, maxLaenge(gebaut[p], p));
       // Leerzeichen am Rand sind bei zusammengesetzten Saetzen Absicht.
       const wort = /^\s|\s$/.test(basis[p]) ? t : t.trim();
       if (wort !== basis[p]) ziel[p] = wort;
@@ -357,14 +384,19 @@ export function saeubern(roh, TEXTE) {
 
   for (const [id, v] of Object.entries(obj(r.grund))) {
     const a = abschnitte.get(id);
-    if (!a || a.oben) continue;
+    if (!a) continue;
     const e = obj(v), z = {};
-    for (const seite of ['oben', 'unten']) if (e[seite] != null) { const n = zahl(e[seite], 0, ABSTAND_MAX); if (n !== null && n !== a.rem * 16) z[seite] = n; }
-    if (e.farbe && e.farbe !== 'standard' && (GRUENDE.some(g => g.wert === e.farbe) || HEX.test(e.farbe))) z.farbe = e.farbe;
+    for (const seite of a.oben ? [] : ['oben', 'unten']) if (e[seite] != null) { const n = zahl(e[seite], 0, ABSTAND_MAX); if (n !== null && n !== a.rem * 16) z[seite] = n; }
+    if (!a.oben && e.farbe && e.farbe !== 'standard' && (GRUENDE.some(g => g.wert === e.farbe) || HEX.test(e.farbe))) z.farbe = e.farbe;
     if (e.foto === 'aus' && a.foto) z.foto = 'aus';
     else if (e.foto && BILDPFAD.test(e.foto)) z.foto = e.foto;
-    if (e.schleier != null) { const n = zahl(e.schleier, 20, 95); if (n !== null && n !== 86) z.schleier = n; }
-    if (Array.isArray(e.fokus)) { const x = zahl(e.fokus[0], 0, 100), y = zahl(e.fokus[1], 0, 100); if (x !== null && y !== null && (x !== 50 || y !== 50)) z.fokus = [x, y]; }
+    if (!a.oben && e.schleier != null) { const n = zahl(e.schleier, 20, 95); if (n !== null && n !== 86) z.schleier = n; }
+    // Ohne Foto gibt es keinen Ausschnitt; 50/50 am Rechner ist ohnehin gebaut.
+    if (z.foto ? z.foto !== 'aus' : a.foto) for (const k of FOKUS) {
+      if (!Array.isArray(e[k])) continue;
+      const x = zahl(e[k][0], 0, 100), y = zahl(e[k][1], 0, 100);
+      if (x !== null && y !== null && (k !== 'fokus' || x !== 50 || y !== 50)) z[k] = [x, y];
+    }
     if (Object.keys(z).length) aus.grund[id] = z;
   }
 
@@ -372,10 +404,18 @@ export function saeubern(roh, TEXTE) {
     if (!NACH_SLOT.has(slot) || !BILDPFAD.test(pfad)) abgelehnt.push('Ein Bild ließ sich nicht einsetzen.');
     else if (pfad !== NACH_SLOT.get(slot).bild) aus.bilder[slot] = pfad;
   }
-  for (const l of LINKS) { const w = linkSauber(obj(r.links)[l.id]); if (w && w !== l.standard) aus.links[l.id] = w; }
+  for (const l of LINKS) { const w = linkSauber(obj(r.links)[l.id]).replace(/^#/, '/#'); if (w && w !== l.standard) aus.links[l.id] = w; }
 
   for (const k of Object.keys(aus)) if (!Object.keys(aus[k]).length) delete aus[k];
   return { stand: aus, abgelehnt };
+}
+
+// Halb getippte Kontaktdaten und Linkziele: saeubern laesst sie weg, und dann
+// stuende wieder das Gebaute da. Der Gestalter speichert deshalb erst, wenn sie stimmen.
+export function unfertig(s) {
+  for (const [p, w] of Object.entries(((s && s.texte) || {}).de || {})) if (istDaten(p)) { const f = datenFehler(p, w); if (f) return `${stelleName(p).name}: ${f}`; }
+  for (const l of LINKS) { const w = ((s && s.links) || {})[l.id]; if (w && !linkSauber(w)) return `Link „${l.titel}“: Die Adresse ist noch nicht vollständig.`; }
+  return '';
 }
 
 export const istLeer = s => !s || !Object.keys(s).length;
@@ -386,6 +426,14 @@ const LAGE = { links: 'left', mitte: 'center', rechts: 'right' };
 // Pixel am Rechner → fliessend: am Handy etwas weniger (bis 62 %).
 const fliessend = v => `clamp(${Math.round(v * 0.62)}px, ${Math.round(v / 11 * 100) / 100}vw, ${v}px)`;
 const attr = p => `[data-t="${p}"]`;
+// Ausschnitt je Geraet: [x, y] oder, ohne eigenen Wert, vom naechstgroesseren.
+const FOKUS = ['fokus', 'fokusTablet', 'fokusHandy'];
+export function fokusVon(e, geraet = 'rechner') {
+  const k = { rechner: FOKUS.slice(0, 1), tablet: FOKUS.slice(0, 2), handy: FOKUS }[geraet].findLast(x => e && e[x]);
+  return k ? e[k] : [50, 50];
+}
+const lage = ([x, y]) => `${x}% ${y}%`;
+const fokusKlein = (wo, e) => [['fokusTablet', 1024], ['fokusHandy', 640]].filter(([k]) => e[k]).map(([k, b]) => `@media(max-width:${b}px){${wo}{background-position:${lage(e[k])}}}`);
 
 export function gestaltungCss(s, { entwurf = false } = {}) {
   if (istLeer(s)) return '';
@@ -431,6 +479,8 @@ export function gestaltungCss(s, { entwurf = false } = {}) {
   if (w['farbe.akzent'] || grund) r.push('.hero-photo{background-image:none}');
   if (w['start.hintergrund'] === 'netz') r.push('.hero-photo{background:linear-gradient(rgba(10,15,20,.55),rgba(10,15,20,.7)),url(/ki-netz.jpg?v=1) center/cover no-repeat}.hero-wellen{display:none}');
   if (w['start.hintergrund'] === 'ruhig') r.push('.hero-photo{background:var(--g-grund,#0A0F14)}.hero-wellen{display:none}');
+  const start = (s.grund || {}).leistungen || {};
+  if (start.foto) r.push(`.hero-photo{background:var(--g-grund,#0A0F14) url(${start.foto}) ${lage(fokusVon(start))}/cover no-repeat}`, ...fokusKlein('.hero-photo', start), '.hero-wellen{display:none}');
   if (w['start.schleier']) r.push(`.hero-photo::before{content:"";position:absolute;inset:0;z-index:1;background:rgba(10,15,20,${w['start.schleier'] / 100})}`);
 
   // Abschnitte: Reihenfolge, Abstand, Hintergrund
@@ -445,14 +495,15 @@ export function gestaltungCss(s, { entwurf = false } = {}) {
     }
     if (e.farbe) { const gr = GRUENDE.find(x => x.wert === e.farbe); const c = gr ? gr.css : e.farbe; z.push(`--bg:${c}`, `background:${c}`); }
     if (e.foto && e.foto !== 'aus' && !a.foto) {
-      const d = (e.schleier ?? 86) / 100, [x, y] = e.fokus || [50, 50];
-      z.push(`background:linear-gradient(rgba(10,15,20,${d}),rgba(10,15,20,${d})),url(${e.foto}) ${x}% ${y}%/cover no-repeat`);
+      const d = (e.schleier ?? 86) / 100;
+      z.push(`background:linear-gradient(rgba(10,15,20,${d}),rgba(10,15,20,${d})),url(${e.foto}) ${lage(fokusVon(e))}/cover no-repeat`);
     }
     if (z.length) r.push(`#${a.id}{${z.join(';')}}`);
+    if (e.foto && e.foto !== 'aus' && !a.foto) r.push(...fokusKlein('#' + a.id, e));
     if (e.farbe || (e.foto && e.foto !== 'aus')) r.push(`#${a.id} .abschnitt-wellen{display:none}`);   // eigene Wahl statt der Wellen
-    if (a.foto && (e.foto || e.schleier != null || e.fokus)) {
+    if (a.foto && (e.foto || e.schleier != null || FOKUS.some(k => e[k]))) {
       if (e.foto === 'aus') r.push(`#${a.id} .projekte-bg{display:none}`);
-      else { const d = (e.schleier ?? 86) / 100, [x, y] = e.fokus || [50, 50]; r.push(`#${a.id} .projekte-bg{background-image:linear-gradient(rgba(14,21,28,${d}),rgba(14,21,28,${d})),url(${e.foto || a.foto});background-position:${x}% ${y}%${e.foto ? ';filter:none' : ''}}`); }
+      else { const d = (e.schleier ?? 86) / 100; r.push(`#${a.id} .projekte-bg{background-image:linear-gradient(rgba(14,21,28,${d}),rgba(14,21,28,${d})),url(${e.foto || a.foto});background-position:${lage(fokusVon(e))}${e.foto ? ';filter:none' : ''}}`, ...fokusKlein(`#${a.id} .projekte-bg`, e)); }
     }
   }
   const reihe = s.abschnitte && s.abschnitte.reihenfolge;
@@ -523,7 +574,7 @@ export function unterschiede(alt, neu, TEXTE) {
   for (const [id, e] of ea) if (!eb.has(id)) z.push(`Abschnitt „${e.name}“ entfernt`);
   const alle = abschnitteVon(b);
   for (const x of alle) if (oa.includes(x.id) !== ob.includes(x.id)) z.push(`Abschnitt „${x.titel}“ ${ob.includes(x.id) ? 'ausgeblendet' : 'eingeblendet'}`);
-  for (const x of alle) if (JSON.stringify((a.grund || {})[x.id]) !== JSON.stringify((b.grund || {})[x.id])) z.push(`Hintergrund oder Abstand „${x.titel}“`);
+  for (const x of alle) if (JSON.stringify((a.grund || {})[x.id]) !== JSON.stringify((b.grund || {})[x.id])) z.push(x.oben ? 'Hintergrundfoto im Startbereich' : `Hintergrund oder Abstand „${x.titel}“`);
   for (const x of BILDER) if ((a.bilder || {})[x.slot] !== (b.bilder || {})[x.slot]) z.push(`Bild „${x.titel}“`);
   for (const x of LINKS) if ((a.links || {})[x.id] !== (b.links || {})[x.id]) z.push(`Link „${x.titel}“`);
   for (const { id, name } of ANLAESSE) {

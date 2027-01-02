@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { TEXTE, type Sprache, type Texte } from "./texte";
-import { BILDER, LINKS, textMischen } from "./oeffentlich";
+import { BILDER, eigeneTexte, linkTeile, textMischen } from "./oeffentlich";
 import type { SeitenLink, Stand } from "./gestaltung";
 
 // Zwei Dinge fuer die ganze Startseite: die Sprache und die Gestaltung.
@@ -61,7 +61,7 @@ export function SpracheProvider({ children }: { children: ReactNode }) {
     setSpracheRoh(s);
     try { localStorage.setItem(SCHLUESSEL, s); } catch {}
   };
-  const t = useMemo(() => textMischen(TEXTE[sprache], stand.texte?.[sprache]), [sprache, stand]);
+  const t = useMemo(() => textMischen(TEXTE[sprache], eigeneTexte(stand, sprache)), [sprache, stand]);
 
   return (
     <Kontext.Provider value={{ sprache, setSprache, t, stand, setStand, seiten, setSeiten, aktion, setAktion, halten, setHalten, effekt, setEffekt }}>
@@ -73,7 +73,6 @@ export function SpracheProvider({ children }: { children: ReactNode }) {
 export const useSprache = () => useContext(Kontext);
 
 const GEBAUT = new Map(BILDER.map(b => [b.slot, b.bild]));
-const ZIEL = new Map(LINKS.map(l => [l.id, l.standard]));
 // Bei neuen Screenshots hochzaehlen, sonst zeigt der Browser noch die alten.
 const BILD_STAND = 5;
 
@@ -86,8 +85,8 @@ export function useBild() {
   };
 }
 export function useLink() {
-  const { stand } = useSprache();
-  return (id: string) => stand.links?.[id] || ZIEL.get(id) || "#";
+  const { stand, t } = useSprache();
+  return (id: string) => ({ ...linkTeile(id, stand.links, t.daten), "data-link": id });
 }
 export function useSichtbar() {
   const { stand } = useSprache();

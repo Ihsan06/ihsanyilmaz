@@ -5,7 +5,7 @@ import { Schalter } from "./bausteine";
 import type { Ziel } from "./Gestalter";
 
 // Reiter „Aufbau“: Reihenfolge und Sichtbarkeit der Abschnitte, selbst gebaute
-// Abschnitte, Links.
+// Abschnitte, Profile. Wohin Knoepfe und Menuepunkte fuehren, steht bei der Auswahl.
 
 export function verschieben(s: Stand, id: string, um: number) {
   const r = [...reihenfolgeVon(s)], aus = s.abschnitte?.aus || [];
@@ -47,8 +47,8 @@ export default function Aufbau({ stand, aendern, waehlen, abschnittNeu }: {
         <ul className="gst-abschnitte">{stand.geloescht.map(e => <li key={e.id}><span className="gst-name">{e.name}</span><button type="button" className="gst-knopf" disabled={(stand.eigene?.length || 0) >= MAX_EIGENE} onClick={() => abschnittNeu(e)}>Zurückholen</button></li>)}</ul>
       </details>}
 
-      <h3 className="gst-titel">Links</h3>
-      {LINKS.map(l => {
+      <h3 className="gst-titel">Profile</h3>
+      {LINKS.filter(l => l.profil).map(l => {
         const v = stand.links?.[l.id];
         return <label key={l.id} className="gst-block">{l.titel}<input className="gst-feld" defaultValue={v ?? l.standard} key={v ?? ""} onBlur={e => { const x = linkSauber(e.target.value); if (!x) { e.target.value = v ?? l.standard; return; } aendern(s => { const z = (s.links ??= {}); if (x === l.standard) delete z[l.id]; else z[l.id] = x; }); }} /></label>;
       })}

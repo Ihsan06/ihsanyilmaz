@@ -127,7 +127,6 @@ textarea.gst-feld { resize:vertical; field-sizing:content; min-height:38px; max-
 .gst-vorschlag.matt { opacity:.6; } .gst-vorschlag em { font-size:.78rem; font-weight:600; font-style:normal; color:var(--fg-subtle); }
 .gst-vorschlag ul { margin:0 0 10px; padding-left:17px; list-style:disc; font-size:.82rem; }
 .gst-vorschlag .gst-knopf { min-height:31px; padding:5px 11px; font-size:.8rem; }
-.gst-ideen { display:grid; gap:7px; } .gst-ideen button { padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:none; text-align:left; font-size:.84rem; color:var(--fg-muted); cursor:pointer; } .gst-ideen button:hover { border-color:var(--accent); color:var(--accent); }
 .gst-eingabe { padding:12px; border-top:1px solid var(--border); }
 .gst-eingabe textarea { width:100%; padding:9px 12px; border:1px solid var(--border); border-radius:10px; resize:none; font:inherit; font-size:.88rem; color:var(--fg); background:var(--surface); }
 .gst-eingabe .gst-reihe { margin:8px 0 0; }
@@ -188,3 +187,16 @@ textarea.gst-feld.gst-hoch { min-height:96px; }
   .gst.gross { overflow-y:auto; } .gst-rechts { max-height:80dvh; }
 }
 @media (max-width:640px) { .gst-zuschnitt { grid-template-columns:1fr; } .gst-leiste.unten .gst-status { order:9; flex-basis:100%; } }
+
+/* Ausschnitt eines Hintergrundfotos */
+.gst-kopf > em { font-style:normal; font-size:.77rem; color:var(--fg-subtle); }
+.gst-wahl button > svg { margin-right:6px; } .gst-wahl.schmal button > svg { margin-right:0; }
+.gst-punkt { width:6px; height:6px; margin-left:6px; border-radius:50%; background:var(--accent); }
+.gst-ausschnitt { position:relative; width:fit-content; max-width:100%; margin:8px auto 0; border-radius:10px; overflow:hidden; cursor:crosshair; touch-action:none; user-select:none; }
+.gst-ausschnitt:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.gst-ausschnitt img { display:block; max-width:100%; max-height:320px; }
+.gst-ausschnitt .rahmen { position:absolute; border-radius:3px; outline:2px solid #fff; outline-offset:-2px; box-shadow:0 0 0 999px rgba(7,26,43,.58); pointer-events:none; }
+.gst-ausschnitt > i { position:absolute; width:18px; height:18px; margin:-9px 0 0 -9px; border:3px solid #fff; border-radius:50%; background:var(--accent); box-shadow:0 1px 5px rgba(0,0,0,.5); pointer-events:none; }
+.gst-wiegebaut { margin:-7px 0 13px; padding:0; border:0; background:none; color:var(--accent); font-size:.79rem; cursor:pointer; }
+.gst-texte em { float:right; font-style:normal; color:var(--accent); }
+.gst-block small .gst-fehler { margin:0; font-size:inherit; }

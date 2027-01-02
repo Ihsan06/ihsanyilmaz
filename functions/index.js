@@ -14,6 +14,8 @@
 // und alle anderen Seiten kosten keinen Funktionsaufruf.
 import { standLesen, gestaltungCss, istLeer, oeffentlich, heuteBerlin, flach } from './_lib/gestaltung.js';
 import { eigenerInnen, eigenerKlasse, esc } from './_lib/bausteine.js';
+import { datenVon, istDaten, kartenBild, linkTeile, mitMarken, textHtml } from './_lib/oeffentlich.js';
+import { fakten } from './_lib/fakten.js';
 import { seitenLinks } from './_lib/gestaltungseiten.js';
 import { TEXTE } from '../src/lib/texte.ts';
 
@@ -41,6 +43,7 @@ export async function onRequestGet({ request, env, next }) {
 
   const css = gestaltungCss(stand);
   const eigene = (stand.texte && stand.texte.de) || {}, basis = flach(TEXTE.de);
+  const daten = datenVon(TEXTE.de, stand), datenNeu = Object.keys(eigene).some(istDaten), links = stand.links || {};
   const weg = new Set((stand.abschnitte && stand.abschnitte.aus) || []);
 
   let rw = new HTMLRewriter()
@@ -54,11 +57,20 @@ export async function onRequestGet({ request, env, next }) {
       element(el) {
         const k = el.getAttribute('data-t');
         // Nur Stellen, die wirklich ein Text sind – Karten tragen auch ein data-t.
-        if (k in eigene && k in basis) el.setInnerContent(eigene[k]);
+        if (k in eigene && k in basis) el.setInnerContent(mitMarken(k) ? textHtml(eigene[k]) : eigene[k], { html: mitMarken(k) });
       },
     })
     .on('img[data-bild]', { element(el) { const b = (stand.bilder || {})[el.getAttribute('data-bild')]; if (b) el.setAttribute('src', b); } })
-    .on('a[data-link]', { element(el) { const l = (stand.links || {})[el.getAttribute('data-link')]; if (l) el.setAttribute('href', l); } });
+    .on('a[data-link]', {
+      element(el) {
+        const id = el.getAttribute('data-link');
+        if (!links[id] && !(datenNeu && id === 'kontakt.maps')) return;
+        const teile = linkTeile(id, links, daten);
+        for (const k of ['href', 'target', 'rel']) if (teile[k]) el.setAttribute(k, teile[k]); else el.removeAttribute(k);
+      },
+    });
+  if (datenNeu) rw = rw.on('a[data-mail]', { element(el) { el.setAttribute('href', 'mailto:' + daten.email); } }).on('iframe[data-karte]', { element(el) { el.setAttribute('src', kartenBild(daten.karte)); } });
+  if (datenNeu || links.instagram || links.linkedin) rw = rw.on('script[data-fakten]', { element(el) { el.setInnerContent(sicher(fakten(daten, links)), { html: true }); } });
   if (weg.size) rw = rw.on('main > section', { element(el) { if (weg.has(el.getAttribute('id'))) el.remove(); } });
   if (seiten.length) {
     rw = rw.on('.fuss-links', { element(el) { el.append(seiten.map(s => `<a href="/website/${s.slug}">${esc(s.titel)}</a>`).join(''), { html: true }); } });

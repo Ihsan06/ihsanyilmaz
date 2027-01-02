@@ -3,6 +3,7 @@ import { useState } from "react";
 import { FileText, LayoutList, PenLine } from "lucide-react";
 import { api } from "../AdminShell";
 import { MAX_MENUE, seiteSaeubern, slugAus, type Inhalt, type Seite } from "@/lib/seiten";
+import Meldung from "../Meldung";
 import { Fenster, Schalter } from "./bausteine";
 
 // „Neue Seite“ in drei Schritten: Thema, Inhalt, Fertig.
@@ -64,7 +65,7 @@ export default function NeueSeite({ seiten, verfuegbar, anlegen, zu }: { seiten:
         <div className="gst-zeile gst-kopf"><span>Im Menü</span><Schalter an={sichtbar && menue} gesperrt={!sichtbar || menueVoll} aendern={setMenue} titel="Im Menü" /></div>
         <div className="gst-reihe unten"><button type="button" className="gst-knopf" disabled={laeuft} onClick={() => setSchritt(1)}>Zurück</button><button type="button" className="gst-knopf voll" disabled={laeuft} onClick={fertig}>{laeuft ? "Wird angelegt…" : "Anlegen"}</button></div>
       </>}
-      {fehler && <p className="gst-fehler" role="alert">{fehler}</p>}
+      <Meldung text={fehler} zu={() => setFehler("")} className="gst-fehler" farbe="" />
     </Fenster>
   );
 }

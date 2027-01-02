@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Mail, Trash2 } from "lucide-react";
 import AdminShell, { api, datum } from "@/components/admin/AdminShell";
+import Meldung from "@/components/admin/Meldung";
 
 type Anfrage = {
   id: number;
@@ -56,7 +57,7 @@ export default function AnfragenSeite() {
 
   return (
     <AdminShell titel="Anfragen" eyebrow="Verwaltung" lead="Nachrichten aus dem Kontaktformular.">
-      {fehler && <p className="mb-5 text-sm" style={{ color: "#ef4444" }}>{fehler}</p>}
+      <Meldung text={fehler} zu={() => setFehler("")} farbe="#ef4444" />
 
       <div className="flex flex-wrap gap-2 mb-6">
         {[{ wert: "alle", label: "Alle" }, ...STATUS].map(s => (

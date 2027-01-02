@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Languages } from "lucide-react";
 import { uebersetzungen, uebersetzungSetzen, type Stand, type Uebersetzung, type Zusatz } from "@/lib/gestaltung";
 import { TEXTE } from "@/lib/texte";
+import Meldung from "../Meldung";
 import { eintragen, uebersetzen } from "./zustand";
 
 // Bereich „Sprache“: jeder Text neben seiner englischen oder spanischen Fassung,
@@ -41,7 +42,7 @@ export default function Sprachen({ stand, sprache, aendern, text, springen, gewa
       <div className="gst-wahl" role="radiogroup" aria-label="Filter">{FILTER.map(([k, n]) => <button key={k} type="button" role="radio" aria-checked={filter === k} onClick={() => { setFilter(k); setBleibt([]); }}>{n}{k === "offen" && zuTun.length > 0 ? ` (${zuTun.length})` : ""}</button>)}</div>
       <input type="search" className="gst-feld gst-suche" placeholder="Suchen" aria-label="Texte durchsuchen" value={suche} onChange={e => { setSuche(e.target.value); setBleibt([]); }} />
       {verfuegbar && zuTun.length > 1 && <button type="button" className="gst-knopf voll gst-ganz" disabled={!!laeuft} onClick={() => holen(zuTun)}><Languages size={15} /> {laeuft === "alle" ? "Wird übersetzt…" : `Alle ${zuTun.length} offenen übersetzen`}</button>}
-      {meldung && <p className={laeuft ? "gst-hinweis" : "gst-fehler"} role="status">{meldung}</p>}
+      {laeuft ? meldung && <p className="gst-hinweis" role="status">{meldung}</p> : <Meldung text={meldung} zu={() => setMeldung("")} className="gst-fehler" farbe="" />}
       {!sichtbar.length && <p className="gst-hinweis">{filter === "offen" && !s ? "Alles übersetzt." : filter === "hand" && !s ? "Noch nichts von Hand geschrieben." : "Nichts gefunden."}</p>}
       {gruppen.map(g => {
         const dieser = sichtbar.filter(u => u.gruppe === g), n = dieser.filter(offen).length, da = eng || auf.includes(g) || (dran?.gruppe === g && zu !== gewaehlt);

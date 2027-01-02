@@ -77,7 +77,7 @@ export default function Hero() {
       id="leistungen"
       className="hero-bg surface-alt relative min-h-screen flex flex-col justify-center overflow-hidden pt-28 pb-12"
     >
-      <div className="hero-photo" aria-hidden="true"><Wellen tempo={TEMPO[w["start.tempo"] ?? "normal"] ?? 1} aus={(w["start.hintergrund"] ?? "wellen") !== "wellen"} /></div>
+      <div className="hero-photo" aria-hidden="true"><Wellen tempo={TEMPO[w["start.tempo"] ?? "normal"] ?? 1} aus={(w["start.hintergrund"] ?? "wellen") !== "wellen" || !!stand.grund?.leistungen?.foto} /></div>
       <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-8 w-full">
         <div className="flex items-center justify-center gap-3 mb-8">
           <button type="button" className="slider-pfeil" aria-label="Zurück"

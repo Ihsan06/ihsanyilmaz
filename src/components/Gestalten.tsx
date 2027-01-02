@@ -54,8 +54,10 @@ function zielVon(e: Element | null): Ziel | null {
   if (baustein) return { art: "baustein", k: baustein.dataset.b!, el: baustein };
   const bild = e.closest<HTMLElement>("[data-bild]");
   if (bild) return { art: "bild", k: bild.dataset.bild!, el: bild };
-  const text = e.closest<HTMLElement>("[data-t],[data-g]");
-  if (text) return { art: "text", k: (text.dataset.t || text.dataset.g)!, el: text };
+  // Neben der Schrift getroffen (Zeichen, Rand des Knopfs): gemeint ist seine Aufschrift.
+  const text = e.closest<HTMLElement>("[data-t],[data-g]"), knopf = e.closest("a,button")?.querySelector<HTMLElement>("[data-t]");
+  const el = knopf && !text?.matches("a,button,a *,button *") ? knopf : text;
+  if (el) return { art: "text", k: (el.dataset.t || el.dataset.g)!, el };
   const ab = e.closest<HTMLElement>("main > section[id]");
   return ab ? { art: "abschnitt", k: ab.id, el: ab } : null;
 }
@@ -252,9 +254,12 @@ export default function Gestalten() {
         {wahl?.art === "bild" && <button onClick={tun("bild")} title="Anderes Bild wählen oder zuschneiden">Bild ändern</button>}
         {wahl?.art === "abschnitt" && <>
           <b>{namen[`abschnitt:${wahl.k}`]}</b>
-          <button onClick={tun("hoch")} title="Nach oben">▲</button>
-          <button onClick={tun("runter")} title="Nach unten">▼</button>
-          <button onClick={tun("aus")} title="Abschnitt ausblenden">Ausblenden</button>
+          {wahl.k !== "leistungen" && <>
+            <button onClick={tun("hoch")} title="Nach oben">▲</button>
+            <button onClick={tun("runter")} title="Nach unten">▼</button>
+          </>}
+          <button onClick={tun("bild")} title="Foto hinter den Abschnitt legen oder austauschen">Hintergrundfoto</button>
+          {!["leistungen", "kontakt"].includes(wahl.k) && <button onClick={tun("aus")} title="Abschnitt ausblenden">Ausblenden</button>}
         </>}
       </div>
     </div>,
@@ -290,5 +295,6 @@ const STIL = `
 .g-leiste button{all:unset;cursor:pointer;color:#fff;font-size:12.5px;font-weight:600;padding:7px 10px;border-radius:7px}
 .g-leiste button:hover{background:rgba(255,255,255,.14)}
 [contenteditable]{outline:none}
+iframe{pointer-events:none}
 html{scroll-behavior:auto!important}
 `;

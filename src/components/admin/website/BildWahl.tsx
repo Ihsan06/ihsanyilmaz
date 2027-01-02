@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { RotateCw, Upload } from "lucide-react";
 import { api } from "../AdminShell";
 import { BILDER } from "@/lib/gestaltung";
+import Meldung from "../Meldung";
 import { Fenster, Wahl } from "./bausteine";
 
 // Bild aussuchen und zuschneiden. Quellen: Galerie (nur freigegebene), die
@@ -65,7 +66,7 @@ export default function BildWahl({ titel, form, start, fertig, zu, ohneZuschnitt
             </div>
             <label className="gst-knopf"><Upload size={15} /> Hochladen<input type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={e => datei(e.target.files?.[0])} /></label>
           </div>
-          {fehler && <p className="gst-fehler">{fehler}</p>}
+          <Meldung text={fehler} zu={() => setFehler("")} className="gst-fehler" farbe="" />
           {!liste && <p className="gst-hinweis">Wird geladen…</p>}
           {liste && liste.length === 0 && !fehler && <p className="gst-hinweis">Keine freigegebenen Bilder in der Galerie.</p>}
           <div className="gst-bilder" aria-busy={laedt}>
@@ -157,7 +158,7 @@ function Zuschnitt({ src, form: anfang, formate, abbrechen, fertig }: { src: str
         {regler("kontrast", "Kontrast", 50, 160, 1, " %")}
         {regler("farbe", "Farbkraft", 0, 200, 1, " %")}
         <button type="button" className="gst-knopf" onClick={() => setV({ ...v, dreh: (v.dreh + 90) % 360 })}><RotateCw size={15} /> Drehen</button>
-        {fehler && <p className="gst-fehler">{fehler}</p>}
+        <Meldung text={fehler} zu={() => setFehler("")} className="gst-fehler" farbe="" />
         <div className="gst-reihe unten">
           <button type="button" className="gst-knopf" onClick={abbrechen}>Anderes Bild</button>
           <button type="button" className="gst-knopf voll" onClick={speichern} disabled={!img || status === "speichert"}>{status === "speichert" ? "Wird übernommen…" : "Übernehmen"}</button>

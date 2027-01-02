@@ -2,12 +2,12 @@
 import { useEffect, useRef, useState } from "react";
 import { ImagePlus, SendHorizontal, Trash2, X } from "lucide-react";
 import { api } from "../AdminShell";
-import { abschnitteVon, bausteinFinden, heuteBerlin, stelleName, type Stand } from "@/lib/gestaltung";
-import { ANLAESSE, aktionVorlage, aktionZeit } from "@/lib/aktionen";
+import { abschnitteVon, bausteinFinden, stelleName, type Stand } from "@/lib/gestaltung";
 import { artName } from "@/lib/bausteine";
 import { seiteSaeubern, type Inhalt } from "@/lib/seiten";
 import { anwenden, type Op } from "@/lib/gestaltungki";
 import { TEXTE } from "@/lib/texte";
+import Meldung from "../Meldung";
 import { gleich } from "./zustand";
 import BildWahl from "./BildWahl";
 import type { Ziel } from "./Gestalter";
@@ -18,9 +18,6 @@ import type { Ziel } from "./Gestalter";
 
 type Meta = { ops?: Op[]; zeilen?: string[]; nein?: string[]; zustand?: string; bilder?: string[]; seite?: Inhalt & { name: string } };
 type Eintrag = { id: number; zeit: string; wer: "ich" | "bot"; text: string; meta: Meta };
-const IDEEN = ["Mach die Überschrift im Startbereich etwas größer", "Zeig die Projekte vor „Über mich“", "Schreib den Text unter „Über mich“ kürzer", "Füge einen Abschnitt „So läuft ein Projekt ab“ mit drei Schritten ein"];
-// Der naechste Anlass im Kalender.
-const naechster = (heute = heuteBerlin()) => ANLAESSE.filter(a => a.id !== "sonstiges").map(a => ({ name: a.name, bis: aktionZeit(aktionVorlage(a.id, heute).aktion, heute).bis })).filter(a => a.bis >= heute).sort((a, b) => a.bis.localeCompare(b.bis))[0]?.name;
 
 export default function Assistent({ stand, wahl, verfuegbar, zeigen, uebernehmen, seiteAnlegen }: {
   stand: Stand; wahl: Ziel | null; verfuegbar: boolean; zeigen: (s: Stand | null) => void; uebernehmen: (s: Stand) => void; seiteAnlegen: (name: string, inhalt: Inhalt) => Promise<void>;
@@ -70,10 +67,7 @@ export default function Assistent({ stand, wahl, verfuegbar, zeigen, uebernehmen
   return (
     <div className="gst-chat">
       <div className="gst-gespraech">
-        {eintraege?.length === 0 && !denkt && <>
-          <p className="gst-hinweis">Beschreiben, was sich ändern soll. Den Vorschlag zeigt zuerst nur die Vorschau.</p>
-          {verfuegbar && <div className="gst-ideen">{[...IDEEN, `Schalte ${naechster()} ein`].map(i => <button key={i} type="button" onClick={() => setText(i)}>{i}</button>)}</div>}
-        </>}
+        {eintraege?.length === 0 && !denkt && <p className="gst-hinweis">Beschreiben, was sich ändern soll. Den Vorschlag zeigt zuerst nur die Vorschau.</p>}
         {!!eintraege?.length && <button type="button" className="gst-leeren" onClick={() => loeschen()}>Gespräch löschen</button>}
         {eintraege?.map(e => {
           const m = e.meta, offen = !m.zustand || m.zustand === "offen";
@@ -102,7 +96,7 @@ export default function Assistent({ stand, wahl, verfuegbar, zeigen, uebernehmen
           );
         })}
         {denkt && <><article className="gst-sprech ich"><p>{denkt}</p></article><article className="gst-sprech bot denkt" aria-label="Der Assistent überlegt"><i /><i /><i /></article></>}
-        {fehler && <p className="gst-fehler">{fehler}</p>}
+        <Meldung text={fehler} zu={() => setFehler("")} className="gst-fehler" farbe="" />
         <div ref={ende} />
       </div>
       {verfuegbar ? (

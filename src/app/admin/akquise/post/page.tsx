@@ -6,6 +6,7 @@ import QRCode from "qrcode";
 import { ArrowLeft, ExternalLink, FileText, Maximize2, RefreshCw, Trash2, X } from "lucide-react";
 import { useSeiten } from "@/components/admin/Seiten";
 import AdminShell, { api, datum, euro } from "@/components/admin/AdminShell";
+import Meldung from "@/components/admin/Meldung";
 import { BEFUNDE_BEISPIEL, befundZeile, briefAufbauen, briefFuellen, datumDeutsch, empfaengerBlock, landingLink, quellenZeile, rueckChecks } from "../../../../../functions/_lib/brief.js";
 import { LOGO_BREIT, LOGO_FARBE, LOGO_HOCH, LOGO_PFADE, LOGO_X0 } from "./briefLogo";
 import SteckbriefFenster from "./Steckbrief";
@@ -1288,8 +1289,8 @@ export default function PostSeite() {
 
   return (
     <AdminShell titel="Brief/Post" eyebrow="Vertrieb" lead="Briefe an Betriebe: Vorschau, PDF, Versand.">
-      {fehler && <p className="mb-4 text-sm" style={{ color: "#dc2626" }}>{fehler}</p>}
-      {meldung && <p className="mb-4 text-sm" style={{ color: "#1d8a52" }}>{meldung}</p>}
+      <Meldung text={fehler} zu={() => setFehler("")} className="mb-4 text-sm" />
+      <Meldung text={meldung} zu={() => setMeldung("")} className="mb-4 text-sm" farbe="#1d8a52" />
 
       {/* Zwei Bloecke: was der Versand kostet und was zurueckkommt. */}
       <div className="post-zahlen">

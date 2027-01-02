@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Calendar, ChevronDown } from "lucide-react";
 import AdminShell, { api } from "@/components/admin/AdminShell";
+import Meldung from "@/components/admin/Meldung";
 import { KiKarte, geld, type KiVerbrauch } from "@/components/admin/KiVerbrauch";
 
 // Aufbau und Optik wie das Monitoring im Autohaus-Admin (Diezmann): vier
@@ -387,7 +388,7 @@ export default function MonitoringSeite() {
         </div>
       </div>
 
-      {fehler && <p className="mb-5 text-sm" style={{ color: "#ef4444" }}>{fehler}</p>}
+      <Meldung text={fehler} zu={() => setFehler("")} farbe="#ef4444" />
 
       {laedt && !stand ? (
         <p className="mon-leer">Zahlen werden geladen …</p>

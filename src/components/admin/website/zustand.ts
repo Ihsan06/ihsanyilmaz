@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../AdminShell";
-import { saeubern, uebersetzungSetzen, uebersetzungen, unterschiede, type Stand, type Zusatz } from "@/lib/gestaltung";
+import { saeubern, uebersetzungSetzen, uebersetzungen, unfertig, unterschiede, type Stand, type Zusatz } from "@/lib/gestaltung";
 import { TEXTE } from "@/lib/texte";
 
 // Der Entwurf im Gestalter: aendern, rueckgaengig, speichern. Oeffentlich wird
@@ -35,6 +35,7 @@ export function useGestaltung() {
   // „gruppe“ fasst zusammen, was in einem Zug passiert (Regler ziehen, tippen):
   // rueckgaengig geht dann in einem Schritt.
   const aendern = useCallback((fn: (s: Stand) => void, gruppe = "") => {
+    setMeldung(m => (m?.art === "fehler" ? null : m)); // gehoerte zum Stand davor
     setEntwurf(alt => {
       const neu = structuredClone(alt);
       fn(neu);
@@ -61,6 +62,8 @@ export function useGestaltung() {
 
   const speichern = async (trotzdem = false) => {
     if (!server || laeuft || (!offen && !trotzdem)) return;
+    const halb = unfertig(entwurf);
+    if (halb) { setMeldung({ art: "fehler", text: halb }); return; }
     setLaeuft(true); setMeldung(null); setKonflikt(false);
     const vorher = server.stand, stand = rein;
     try {

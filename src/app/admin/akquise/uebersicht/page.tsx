@@ -5,6 +5,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { ArrowRight, Check, ExternalLink, Globe, Mail, Phone, RefreshCw, Undo2 } from "lucide-react";
 import AdminShell, { api, datum, euro } from "@/components/admin/AdminShell";
+import Meldung from "@/components/admin/Meldung";
 import { KAT_FARBE } from "../Karte";
 import "./uebersicht.css";
 
@@ -167,7 +168,7 @@ export default function VertriebUebersicht() {
 
   return (
     <AdminShell titel="Vertrieb" eyebrow="Verwaltung" lead="Was die Briefe bringen, was sie kosten und was als Nächstes zu tun ist.">
-      {fehler && <p className="mb-4 text-sm" style={{ color: "#dc2626" }}>{fehler}</p>}
+      <Meldung text={fehler} zu={() => setFehler("")} className="mb-4 text-sm" />
 
       <div className="vu-kopf">
         <span className="vu-leise">{g?.erster ? `Briefe seit ${datum(g.erster)} · zuletzt ${datum(g.letzter)}` : laedt ? "Wird geladen …" : "Noch keine Briefe verschickt."}</span>

@@ -2,20 +2,20 @@
 import { useState, useEffect } from "react";
 import { Menu, X } from "lucide-react";
 import Logo from "./Logo";
-import { useSprache } from "@/lib/sprache";
+import { useLink, useSprache } from "@/lib/sprache";
 import { SPRACHEN } from "@/lib/texte";
 
 export default function Header() {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const { t, sprache, setSprache, seiten } = useSprache();
-  const menue = seiten.filter(s => s.menue);      // selbst angelegte Seiten (Admin → Website → Seiten)
+  const link = useLink(), menue = seiten.filter(s => s.menue);      // selbst angelegte Seiten (Admin → Website → Seiten)
 
   const navLinks = [
-    { href: "#leistungen", k: "nav.leistungen", label: t.nav.leistungen },
-    { href: "#ueber-mich", k: "nav.ueberMich", label: t.nav.ueberMich },
-    { href: "#projekte", k: "nav.projekte", label: t.nav.projekte },
-    { href: "#kontakt", k: "nav.kontakt", label: t.nav.kontakt },
+    { k: "nav.leistungen", label: t.nav.leistungen },
+    { k: "nav.ueberMich", label: t.nav.ueberMich },
+    { k: "nav.projekte", label: t.nav.projekte },
+    { k: "nav.kontakt", label: t.nav.kontakt },
   ];
 
   useEffect(() => {
@@ -55,7 +55,7 @@ export default function Header() {
           </a>
           <nav className="hidden md:flex items-center gap-8 absolute left-1/2 -translate-x-1/2">
             {navLinks.map(l => (
-              <a key={l.href} href={l.href} data-t={l.k} className="text-sm font-semibold text-[var(--fg)] hover:text-[var(--accent)] transition-colors">{l.label}</a>
+              <a key={l.k} {...link(l.k)} data-t={l.k} className="text-sm font-semibold text-[var(--fg)] hover:text-[var(--accent)] transition-colors">{l.label}</a>
             ))}
             {menue.map(s => (
               <a key={s.slug} href={`/website/${s.slug}`} className="text-sm font-semibold text-[var(--fg)] hover:text-[var(--accent)] transition-colors whitespace-nowrap hidden xl:inline">{s.titel}</a>
@@ -70,11 +70,11 @@ export default function Header() {
       {open && (
         <div className="md:hidden border-b border-[var(--border)] px-6 py-4 flex flex-col gap-4" style={{ background: "var(--bg)" }}>
           {navLinks.map(l => (
-            <a key={l.href} href={l.href} data-t={l.k} className="font-semibold text-[var(--fg)] hover:text-[var(--accent)] transition-colors" onClick={() => setOpen(false)}>{l.label}</a>
+            <a key={l.k} {...link(l.k)} data-t={l.k} className="font-semibold text-[var(--fg)] hover:text-[var(--accent)] transition-colors" onClick={() => setOpen(false)}>{l.label}</a>
           ))}
           {menue.map(s => <a key={s.slug} href={`/website/${s.slug}`} className="font-semibold text-[var(--fg)] hover:text-[var(--accent)] transition-colors">{s.titel}</a>)}
           {sprachwahl}
-          <a href="#kontakt" className="btn-primary px-4 py-2 text-sm" onClick={() => setOpen(false)} data-t="nav.anfragen">{t.nav.anfragen}</a>
+          <a {...link("nav.anfragen")} className="btn-primary px-4 py-2 text-sm" onClick={() => setOpen(false)} data-t="nav.anfragen">{t.nav.anfragen}</a>
         </div>
       )}
     </header>

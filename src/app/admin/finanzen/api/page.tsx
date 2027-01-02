@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Database, Image as ImageIcon, Mail, Activity, Send, AlertTriangle, CheckCircle } from "lucide-react";
 import AdminShell, { api } from "@/components/admin/AdminShell";
+import Meldung from "@/components/admin/Meldung";
 
 type Daten = {
   grenzen: {
@@ -54,7 +55,7 @@ export default function ApiVerbrauch() {
       eyebrow="Finanzen"
       lead="Was deine Dienste verbrauchen — und wie viel bis zur kostenpflichtigen Stufe noch frei ist."
     >
-      {fehler && <p className="mb-5 text-sm" style={{ color: "#ef4444" }}>{fehler}</p>}
+      <Meldung text={fehler} zu={() => setFehler("")} farbe="#ef4444" />
 
       {d && (
         <div className="card p-5 mb-6 flex items-start gap-3">

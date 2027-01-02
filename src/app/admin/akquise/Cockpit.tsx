@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { ArrowDown, ArrowLeft, ArrowUp, ArrowUpToLine, Check, ChevronDown, ChevronUp, CircleAlert, Download, Loader2, Mail, Plus, RefreshCw, RotateCcw, Search, Star, Trash2, Undo2 } from "lucide-react";
 import { useSeiten } from "@/components/admin/Seiten";
 import { api, datum, InfoTipp } from "@/components/admin/AdminShell";
+import Meldung from "@/components/admin/Meldung";
 import Karte from "./Karte";
 
 // Akquise-Cockpit: Autohaeuser aus OpenStreetMap holen, ihre Websites vom
@@ -1286,7 +1287,7 @@ export function AkquiseCockpit({ branche }: { branche: Branche }) {
 
   return (
     <>
-      {fehler && <p className="mb-5 text-sm" style={{ color: "#ef4444" }}>{fehler}</p>}
+      <Meldung text={fehler} zu={() => setFehler("")} farbe="#ef4444" />
 
       {/* Oben das Lagebild: links die Karte im Hochformat – Deutschland und die
           meisten Landkreise sind hoeher als breit –, rechts Suchlauf und

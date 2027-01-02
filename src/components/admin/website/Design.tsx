@@ -28,7 +28,11 @@ export default function Design({ stand, aendern }: { stand: Stand; aendern: (fn:
         return (
           <details key={gr} className="gst-gruppe" open={i === 0}>
             <summary>{gr}{n > 0 && <em>{n} geändert</em>}</summary>
-            {teile.map(s => <SchraubenTeil key={s.k} s={s} wert={w[s.k]} aendern={v => aendern(z => { const x = (z.werte ??= {}); if (v === undefined) delete x[s.k]; else x[s.k] = v; }, "wert:" + s.k)} />)}
+            {teile.map(s => {
+              const verdeckt = s.k === "start.hintergrund" && !!stand.grund?.leistungen?.foto;      // ein eigenes Foto liegt darueber
+              return <SchraubenTeil key={s.k} s={verdeckt ? { ...s, hinweis: "Zurzeit liegt ein eigenes Foto darüber. Eine Auswahl hier nimmt es weg." } : s} wert={w[s.k]}
+                aendern={v => aendern(z => { const x = (z.werte ??= {}); if (v === undefined) delete x[s.k]; else x[s.k] = v; if (verdeckt) delete z.grund!.leistungen; }, "wert:" + s.k)} />;
+            })}
           </details>
         );
       })}
